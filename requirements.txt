@@ -1,0 +1,6 @@
+streamlit>=1.53
+tensorflow
+pillow
+numpy
+pandas
+streamlit-drawable-canvas[image]>=0.10.0
