@@ -3,7 +3,7 @@ Outils pour la reconnaissance de lettres écrites (modèle entraîné sur EMNIST
 Aucune dépendance à TensorFlow ni Streamlit : uniquement numpy et Pillow.
 """
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageOps
 
 THR = 0.3  # seuil pour décider qu'un pixel appartient au trait
 
@@ -12,9 +12,20 @@ THR = 0.3  # seuil pour décider qu'un pixel appartient au trait
 AMBIGUOUS = set("cfkmopsuvwxyz")
 
 
+def _to_gray(img):
+    """Orientation EXIF corrigée, transparence (PNG) remplacée par du blanc, puis niveaux de gris."""
+    img = ImageOps.exif_transpose(img)
+    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        bg.alpha_composite(rgba)
+        return bg.convert("L")
+    return img.convert("L")
+
+
 def to_ink(img):
     """Image PIL -> tableau 2D (0 à 1) : trait clair (1) sur fond sombre (0), comme EMNIST."""
-    g = np.asarray(img.convert("L"), dtype="float32") / 255.0
+    g = np.asarray(_to_gray(img), dtype="float32") / 255.0
     if np.median(g) > 0.5:          # fond clair (feuille, canevas blanc) : on inverse
         g = 1.0 - g
     g = np.clip(g - np.median(g), 0, None)
@@ -78,7 +89,9 @@ def _letter_groups(mask):
         ys, xs = np.nonzero(lab == k)
         if len(xs) < 15:                       # ignore les petites taches
             continue
-        groups.append({"labels": {k}, "x0": xs.min(), "x1": xs.max() + 1, "y0": ys.min(), "y1": ys.max() + 1})
+        st = {"x0": xs.min(), "x1": xs.max() + 1, "y0": ys.min(), "y1": ys.max() + 1, "n": len(xs)}
+        groups.append({"labels": {k}, "comps": {k: st}, "x0": st["x0"], "x1": st["x1"],
+                       "y0": st["y0"], "y1": st["y1"]})
     groups.sort(key=lambda g: g["x0"])
     merged = []
     for g in groups:
@@ -86,6 +99,7 @@ def _letter_groups(mask):
             overlap = min(m["x1"], g["x1"]) - max(m["x0"], g["x0"])
             if overlap > 0.6 * min(m["x1"] - m["x0"], g["x1"] - g["x0"]):
                 m["labels"] |= g["labels"]
+                m["comps"].update(g["comps"])
                 m["x0"], m["x1"] = min(m["x0"], g["x0"]), max(m["x1"], g["x1"])
                 m["y0"], m["y1"] = min(m["y0"], g["y0"]), max(m["y1"], g["y1"])
                 break
@@ -95,19 +109,113 @@ def _letter_groups(mask):
     return lab, merged
 
 
-def letters_from_ink(ink, multi=False):
-    """Renvoie une liste de (image 28x28, hauteur relative de la lettre)."""
+def _stroke_kind(lab, k):
+    """Forme d'un petit tracé au-dessus d'une lettre : acute (/), grave (\\), circumflex (^) ou dot (point/autre)."""
+    ys, xs = np.nonzero(lab == k)
+    w, h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+    third = max(1, h // 3)
+    top, bot = xs[ys < ys.min() + third], xs[ys >= ys.max() + 1 - third]
+    wt, wb = top.max() - top.min() + 1, bot.max() - bot.min() + 1
+    if w >= 0.9 * h and wb >= 1.8 * wt:        # sommet étroit, pieds écartés : accent circonflexe
+        return "circumflex"
+    if len(xs) < 5:
+        return "dot"
+    cov = np.cov(xs, ys)
+    ev = np.linalg.eigvalsh(cov)
+    if np.sqrt(ev[1] / max(ev[0], 1e-6)) < 1.8:  # tracé rond : un point
+        return "dot"
+    corr = cov[0, 1] / (np.sqrt(cov[0, 0] * cov[1, 1]) + 1e-9)
+    if abs(corr) < 0.35:                         # vertical ou horizontal : pas un accent
+        return "dot"
+    return "acute" if corr < 0 else "grave"      # y augmente vers le bas : "/" => corr < 0
+
+
+def _split_accents(group, lab):
+    """
+    Sépare le corps de la lettre et ses accents. Renvoie (étiquettes à garder, accent ou None).
+    - un petit tracé AU-DESSUS du corps, sans le toucher : accent (aigu, grave, circonflexe) ou tréma (2 points) ;
+    - un petit tracé EN DESSOUS : cédille ;
+    - le point d'un « i » ou la barre d'un « T » restent dans la lettre.
+    """
+    comps = group["comps"]
+    keep = set(comps)
+    if len(comps) < 2:
+        return keep, None
+    body_k = max(comps, key=lambda k: comps[k]["n"])
+    b = comps[body_k]
+    bh, bw = b["y1"] - b["y0"], b["x1"] - b["x0"]
+
+    def small(c):                               # un accent dessiné à la main peut être presque aussi haut que la lettre
+        return (c["y1"] - c["y0"]) <= 0.9 * bh and (c["x1"] - c["x0"]) <= 1.3 * bw
+
+    others = [k for k in comps if k != body_k]
+    above = [k for k in others if comps[k]["y1"] <= b["y0"] + 0.08 * bh and small(comps[k])]
+    below = [k for k in others if k not in above and comps[k]["y0"] >= b["y1"] - 0.08 * bh and small(comps[k])]
+    if len(above) >= 2:
+        return keep - set(above), "diaeresis"
+    if len(above) == 1:
+        kind = _stroke_kind(lab, above[0])
+        narrow = bh > 2.2 * bw                  # lettre étroite (i, j, l) : un tracé au-dessus est un point
+        if kind in ("acute", "grave", "circumflex") and (not narrow or kind == "circumflex"):
+            return keep - {above[0]}, kind
+        return keep, None
+    if len(below) == 1:
+        return keep - set(below), "cedilla"
+    return keep, None
+
+
+_ACCENTS = {("acute", "e"): "é", ("grave", "a"): "à", ("grave", "e"): "è", ("grave", "u"): "ù",
+            ("circumflex", "a"): "â", ("circumflex", "e"): "ê", ("circumflex", "i"): "î",
+            ("circumflex", "o"): "ô", ("circumflex", "u"): "û",
+            ("diaeresis", "e"): "ë", ("diaeresis", "i"): "ï", ("diaeresis", "u"): "ü",
+            ("cedilla", "c"): "ç"}
+
+
+def add_accent(letter, accent):
+    """Ajoute l'accent détecté si la combinaison existe en français (é, è, à, ù, â, ê, î, ô, û, ë, ï, ü, ç)."""
+    if not accent:
+        return letter
+    acc = _ACCENTS.get((accent, letter.lower()))
+    if acc is None:
+        return letter
+    return acc.upper() if letter.isupper() else acc
+
+
+def letters_from_ink(ink, multi=False, space_ratio=0.7):
+    """
+    Renvoie une liste de (image 28x28, hauteur relative de la lettre, espace_avant, accent).
+    - L'image 28x28 ne contient pas l'accent (le modèle ne connaît que A-Z, a-z) ; l'accent est détecté
+      par sa position et sa forme, puis ajouté avec add_accent().
+    - La hauteur relative ignore l'accent (sinon un « é » paraîtrait plus grand et serait pris pour un « E »).
+    - espace_avant vaut True quand l'écart avec la lettre précédente dépasse space_ratio x la hauteur
+      médiane des lettres : c'est une séparation entre deux mots.
+    """
     mask = ink > THR
     if not mask.any():
         return []
-    if not multi:                              # tout le dessin = une seule lettre
-        rows = np.where(mask.any(axis=1))[0]
-        return [(to_emnist(ink), (rows.max() - rows.min() + 1) / ink.shape[0])]
     lab, groups = _letter_groups(mask)
-    out = []
+    if not groups:
+        return []
+    if not multi:                              # tout le dessin = une seule lettre
+        one = {"labels": set().union(*[g["labels"] for g in groups]), "comps": {},
+               "x0": min(g["x0"] for g in groups), "x1": max(g["x1"] for g in groups),
+               "y0": min(g["y0"] for g in groups), "y1": max(g["y1"] for g in groups)}
+        for g in groups:
+            one["comps"].update(g["comps"])
+        groups = [one]
+    items = []
     for g in groups:
-        keep = np.isin(lab, list(g["labels"]))
-        out.append((to_emnist(ink * keep), (g["y1"] - g["y0"]) / ink.shape[0]))
+        keep_k, accent = _split_accents(g, lab)
+        y0 = min(g["comps"][k]["y0"] for k in keep_k)
+        y1 = max(g["comps"][k]["y1"] for k in keep_k)
+        items.append((g, keep_k, accent, y0, y1))
+    med_h = float(np.median([it[4] - it[3] for it in items]))
+    out, prev = [], None
+    for g, keep_k, accent, y0, y1 in items:
+        keep = np.isin(lab, list(keep_k))
+        space = prev is not None and (g["x0"] - prev["x1"]) > space_ratio * med_h
+        out.append((to_emnist(ink * keep), (y1 - y0) / ink.shape[0], bool(space), accent))
+        prev = g
     return out
 
 
@@ -116,8 +224,8 @@ def decide_case(probs, labels, rel_h=None, size_thr=0.5, k=3, force=None):
     probs  : 52 probabilités (A-Z puis a-z)
     labels : liste des 52 caractères
     rel_h  : hauteur de la lettre / hauteur du canevas (None si inconnue)
-    force  : None (selon la taille), "upper" (toujours majuscule) ou "lower" (toujours minuscule)
-             pour les lettres à forme identique (c, o, s, u, v, w, x, y, z...)
+    force  : None (automatique), "upper" (tout en majuscules) ou "lower" (tout en minuscules) :
+             la lettre reconnue est convertie, même si l'autre casse a été dessinée
     Renvoie (lettre, confiance, top-k). La confiance est celle de la LETTRE, majuscule ou minuscule.
     """
     probs = np.asarray(probs, dtype="float64")
@@ -126,11 +234,11 @@ def decide_case(probs, labels, rel_h=None, size_thr=0.5, k=3, force=None):
 
     def pick(i):
         up = labels[i]
+        if force == "upper":                    # casse imposée : valable pour TOUTES les lettres
+            return up
+        if force == "lower":
+            return up.lower()
         if up.lower() in AMBIGUOUS:             # même forme en majuscule et minuscule : seule la taille change
-            if force == "upper":
-                return up
-            if force == "lower":
-                return up.lower()
             if rel_h is not None:
                 return up if rel_h >= size_thr else up.lower()
         return up if probs[i] >= probs[n + i] else up.lower()
