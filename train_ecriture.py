@@ -31,6 +31,10 @@ ap.add_argument("--cap", type=int, default=5000, help="images max par lettre pou
 ap.add_argument("--epochs", type=int, default=15)
 args = ap.parse_args()
 
+for _p in (args.train, args.test):
+    if not pathlib.Path(_p).exists():
+        raise SystemExit(f"Fichier introuvable : {_p}\nIndiquez-le avec --train et --test (base EMNIST ByClass).")
+
 SEED = 42
 OUT = pathlib.Path("outputs")
 OUT.mkdir(exist_ok=True)
@@ -111,6 +115,16 @@ acc_ci = ((y_pred % 26) == (y_te % 26)).mean()   # lettre correcte, sans tenir c
 print(f"Accuracy avec casse (A != a)       : {acc * 100:.1f} %")
 print(f"Accuracy sans tenir compte de la casse : {acc_ci * 100:.1f} %")
 
+# Métriques enregistrées pour le README / le rapport
+metrics = {
+    "accuracy_avec_casse": round(float(acc), 4),
+    "accuracy_sans_casse": round(float(acc_ci), 4),
+    "epoques_effectuees": len(h.history["loss"]),
+    "images_train": int(len(X_tr)), "images_val": int(len(X_va)), "images_test": int(len(X_te)),
+    "tensorflow": tf.__version__, "keras": tf.keras.__version__,
+}
+(OUT / "metrics_ecriture.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+
 cm = confusion_matrix(y_te, y_pred, labels=list(range(len(CLASSES))))
 plt.figure(figsize=(14, 12))
 sns.heatmap(cm, cmap="Blues", xticklabels=CLASSES, yticklabels=CLASSES)
@@ -128,4 +142,4 @@ for idx in np.argsort(off, axis=None)[::-1][:12]:
 # ------------------ 5. Sauvegarde ------------------
 model.save(OUT / "ecriture.keras")
 (OUT / "labels_ecriture.json").write_text(json.dumps(CLASSES), encoding="utf-8")
-print("\nSauvegardé dans", OUT, ": ecriture.keras et labels_ecriture.json")
+print("\nSauvegardé dans", OUT, ": ecriture.keras, labels_ecriture.json et metrics_ecriture.json")

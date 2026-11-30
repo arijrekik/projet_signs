@@ -1,6 +1,17 @@
+# Application
 streamlit>=1.53
-tensorflow
+streamlit-drawable-canvas[image]>=0.10.0
 pillow
 numpy
 pandas
-streamlit-drawable-canvas[image]>=0.10.0
+
+# Deep learning : les modèles .keras ont été sauvegardés avec Keras 3.13.2
+# (après installation, vérifiez avec : pip freeze | grep -i -E "tensorflow|keras"
+#  puis remplacez ">=" par "==" pour figer la version exacte)
+tensorflow>=2.20
+keras==3.13.2
+
+# Entraînement / évaluation (train_ecriture.py)
+scikit-learn
+matplotlib
+seaborn
