@@ -1,5 +1,5 @@
 """
-SignLens - Lecture de la langue des signes (photo de main) et de l'écriture manuscrite (dessin).
+SignWrite - Lecture de la langue des signes (photo de main) et de l'écriture manuscrite (dessin).
 
 Fichiers requis dans le même dossier :
     app.py, ecriture.py, mots.py (+ mots.txt, facultatif : suggestions de mots)
@@ -9,6 +9,7 @@ Lancement : streamlit run app.py
 """
 import json
 import pathlib
+import textwrap
 from datetime import datetime
 
 import numpy as np
@@ -44,32 +45,84 @@ class FrameKeeper:
         return frame
 
 
-APP_NAME = "SignLens"
+APP_NAME = "SignWrite"
 IMG_SIZE = 224
 BASE = pathlib.Path(__file__).parent
 MODE_SIGN, MODE_WRITE = "🤟 Langue des signes (photo)", "✏️ Écriture manuscrite (dessin)"
 AMBIG_TXT = ", ".join(sorted(AMBIGUOUS))   # liste affichée = liste réellement utilisée par le code
 
-st.set_page_config(page_title=f"{APP_NAME}", page_icon="🤟", layout="wide")
+LOGO_PATH = BASE / "logo.png"
+LOGO_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="{s}" height="{s}">'
+    '<rect x="1" y="1" width="128" height="128" rx="28" fill="#EAF0FF" stroke="#C9D5F2"/>'
+    '<g fill="#1D4ED8"><rect x="30" y="34" width="14" height="44" rx="7"/><rect x="46" y="26" width="14" height="52" rx="7"/>'
+    '<rect x="62" y="30" width="14" height="48" rx="7"/><rect x="78" y="40" width="14" height="38" rx="7"/>'
+    '<rect x="30" y="62" width="62" height="36" rx="16"/>'
+    '<rect x="16" y="62" width="14" height="30" rx="7" transform="rotate(-25 23 77)"/></g>'
+    '<path d="M26 112Q48 102 64 112T104 110" fill="none" stroke="#DB2777" stroke-width="5" stroke-linecap="round"/></svg>')
+
+st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide")
 st.markdown("""
 <style>
-.hero{background:linear-gradient(135deg,#6C5CE7 0%,#00B8D9 100%);padding:1.6rem 2rem;
-      border-radius:18px;color:#fff;margin-bottom:1.2rem}
-.hero-title{font-size:2.4rem;font-weight:800;letter-spacing:.5px}
-.hero-sub{opacity:.95;font-size:1.05rem;margin-top:.2rem}
-.card{border:1px solid rgba(128,128,128,.28);border-radius:16px;padding:1.2rem 1.4rem;
-      background:rgba(128,128,128,.07)}
-.letter{font-weight:800;line-height:1.1;background:linear-gradient(135deg,#6C5CE7,#00B8D9);
+:root{--blue:#1D4ED8;--blue2:#2563EB;--pink:#DB2777;--pink2:#EC4899;--navy:#0B1B4D;--ink:#0F172A;--muted:#5B6785;--line:#DDE5F7}
+.block-container{padding-top:2rem;max-width:1200px}
+h1,h2,h3,h4{color:var(--navy);letter-spacing:-.2px}
+.hero{background:linear-gradient(120deg,#0B1B4D 0%,#1D4ED8 58%,#DB2777 130%);padding:2.6rem 2.4rem;
+      border-radius:20px;color:#fff;margin-bottom:1.4rem;box-shadow:0 10px 30px rgba(29,78,216,.22)}
+.hero-title{font-size:2.8rem;font-weight:800;letter-spacing:.3px;line-height:1.1}
+.hero-title span{color:#FBA8D0}
+.hero-sub{opacity:.95;font-size:1.15rem;margin-top:.6rem;max-width:46rem}
+.page-head{border-left:6px solid var(--pink);padding:.2rem 0 .2rem 1rem;margin-bottom:1rem}
+.page-head .t{font-size:1.7rem;font-weight:800;color:var(--navy)}
+.page-head .s{color:var(--muted)}
+.card{border:1px solid var(--line);border-radius:16px;padding:1.2rem 1.4rem;background:#fff;
+      box-shadow:0 2px 10px rgba(15,23,42,.05)}
+.feat{border:1px solid var(--line);border-top:4px solid var(--blue2);border-radius:16px;padding:1.2rem 1.3rem;
+      background:#fff;height:100%;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+.feat.pink{border-top-color:var(--pink2)}
+.feat h4{margin:.1rem 0 .5rem 0;color:var(--navy)}
+.feat p{color:var(--muted);margin:0;font-size:.97rem;line-height:1.5}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem;text-align:center}
+.stat b{display:block;font-size:1.7rem;color:var(--blue);line-height:1.2}
+.stat span{color:var(--muted);font-size:.9rem}
+.step{display:flex;gap:.9rem;align-items:flex-start;margin:.7rem 0}
+.step i{flex:0 0 2.2rem;height:2.2rem;border-radius:50%;background:linear-gradient(135deg,var(--blue2),var(--pink2));
+        color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step div{color:var(--ink)}
+.note{border-left:5px solid var(--pink2);background:#FFF1F8;border-radius:10px;padding:.8rem 1rem;color:#5B1038}
+.letter{font-weight:800;line-height:1.1;background:linear-gradient(135deg,#1D4ED8,#EC4899);
         -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.conf{font-size:1.15rem;font-weight:600}
+.conf{font-size:1.15rem;font-weight:600;color:var(--navy)}
 .row{display:flex;align-items:center;gap:.8rem;margin:.35rem 0}
-.row b{width:1.6rem;font-size:1.1rem}
-.bar-wrap{flex:1;background:rgba(128,128,128,.22);border-radius:8px;height:10px;overflow:hidden}
-.bar{height:10px;background:linear-gradient(90deg,#6C5CE7,#00B8D9)}
-.row span{width:4.5rem;text-align:right;font-variant-numeric:tabular-nums}
-.word{font-family:monospace;font-size:2.2rem;letter-spacing:.35rem;min-height:3.4rem;
-      padding:.5rem 1rem;border-radius:12px;border:1px dashed rgba(128,128,128,.5)}
-.small{opacity:.75;font-size:.9rem}
+.row b{width:1.6rem;font-size:1.1rem;color:var(--navy)}
+.bar-wrap{flex:1;background:#E3EAF8;border-radius:8px;height:10px;overflow:hidden}
+.bar{height:10px;background:linear-gradient(90deg,#2563EB,#EC4899)}
+.row span{width:4.5rem;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.word{font-family:monospace;font-size:2.2rem;letter-spacing:.35rem;min-height:3.4rem;color:var(--navy);
+      padding:.5rem 1rem;border-radius:12px;border:1.5px dashed #93A7DB;background:#fff}
+.small{color:var(--muted);font-size:.9rem}
+.footer{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem 0 .4rem 0}
+div.stButton>button[kind="primary"]{background:linear-gradient(90deg,#1D4ED8,#DB2777);border:0;color:#fff;font-weight:600}
+div.stButton>button{border-radius:10px}
+[data-testid="stSidebar"]{border-right:1px solid var(--line)}
+.brand{font-size:1.5rem;font-weight:800;color:var(--navy)}
+.brand span{color:var(--pink)}
+</style>
+""", unsafe_allow_html=True)
+
+try:  # thème actif du navigateur (clair ou sombre)
+    DARK = st.context.theme.type == "dark"
+except Exception:
+    DARK = False
+if DARK:  # mode sombre : couleurs lisibles sur fond foncé
+    st.markdown("""
+<style>
+:root{--blue:#7FA8FF;--navy:#EAF0FF;--ink:#EAF0FF;--muted:#A9B6DA;--line:#2B3C70}
+.feat,.stat,.card,.word{background:#141C38 !important}
+.note{background:#3A1230 !important;color:#FFD6EA !important}
+.bar-wrap{background:#26345F !important}
+.brand span{color:#F472B6}
+.step div,.row span{color:#EAF0FF}
 </style>
 """, unsafe_allow_html=True)
 
@@ -231,9 +284,171 @@ def apply_suggestion(word):
     st.session_state.word = head + sep + word
 
 
+# ----------------------------- Pages -----------------------------
+PAGE_HOME, PAGE_TEST, PAGE_ABOUT = "Accueil", "Tester l'application", "À propos"
+st.session_state.setdefault("page", PAGE_HOME)
+
+
+def md(text):
+    st.markdown(textwrap.dedent(text))
+
+
+def go_test():
+    st.session_state.page = PAGE_TEST
+
+
+def render_home():
+    st.markdown('<div class="hero"><div style="display:flex;align-items:center;gap:1.1rem">' + LOGO_SVG.format(s=72) +
+                '<div class="hero-title">Sign<span>Write</span></div></div>'
+                '<div class="hero-sub">De la langue des signes et de l\'écriture manuscrite au texte : '
+                'reconnaissez une lettre, puis composez vos mots.</div></div>', unsafe_allow_html=True)
+    st.markdown(
+        f"**{APP_NAME}** est une application web qui reconnaît **une lettre de la langue des signes (A-Z)** "
+        "à partir d'une photo de main, ainsi que **des lettres écrites à la main** (majuscules, minuscules et "
+        "accents français), dessinées sur un canevas ou importées en image. Vous composez ensuite des mots et des "
+        "phrases lettre par lettre, avec des suggestions de mots et l'export du texte.")
+    st.markdown('<div class="note"><b>À savoir :</b> l\'application reconnaît des <b>lettres</b>, pas des mots entiers. '
+                'Les mots sont construits lettre par lettre.</div>', unsafe_allow_html=True)
+    st.write("")
+    k1, k2, k3, k4 = st.columns(4)
+    for col, big, small in ((k1, "26", "lettres de la langue des signes"), (k2, "52", "classes d'écriture (A-Z, a-z)"),
+                            (k3, "13", "accents français détectés"), (k4, "2", "modèles de Deep Learning")):
+        col.markdown(f'<div class="stat"><b>{big}</b><span>{small}</span></div>', unsafe_allow_html=True)
+    st.write("")
+    st.subheader("Ce que vous pouvez faire")
+    c1, c2, c3 = st.columns(3, gap="medium")
+    c1.markdown('<div class="feat"><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
+                'Le résultat affiche la lettre, la confiance et les 3 lettres les plus probables.</p></div>',
+                unsafe_allow_html=True)
+    c2.markdown('<div class="feat pink"><h4>Écriture manuscrite</h4><p>Dessinez sur le canevas ou importez une image : '
+                'une lettre, un mot ou une phrase, avec détection des espaces et des accents.</p></div>',
+                unsafe_allow_html=True)
+    c3.markdown('<div class="feat"><h4>Composition de texte</h4><p>Ajoutez les lettres au texte, profitez des '
+                'suggestions de mots, puis téléchargez le résultat en fichier .txt.</p></div>', unsafe_allow_html=True)
+    st.write("")
+    st.subheader("Comment ça marche")
+    st.markdown("""
+<div class="step"><i>1</i><div><b>Fournissez une image.</b> Photo d'une main, webcam, dessin ou image importée.</div></div>
+<div class="step"><i>2</i><div><b>Lancez l'analyse.</b> Le modèle propose une lettre et indique son niveau de confiance ;
+le résultat est signalé « fiable » ou « incertain » selon le seuil que vous réglez.</div></div>
+<div class="step"><i>3</i><div><b>Composez votre texte.</b> Ajoutez la lettre, utilisez les suggestions, effacez ou téléchargez.</div></div>
+""", unsafe_allow_html=True)
+    st.write("")
+    st.button("Commencer le test", type="primary", on_click=go_test)
+
+
+def render_about():
+    st.markdown('<div class="page-head"><div class="t">À propos de SignWrite</div>'
+                '<div class="s">L\'application, les modèles utilisés et la façon de lire la confiance.</div></div>',
+                unsafe_allow_html=True)
+    t1, t2, t3, t4 = st.tabs(["L'application", "Les modèles", "La confiance", "Limites"])
+    with t1:
+        md("""
+        ### Objectif
+        La communication entre personnes sourdes et entendantes, et l'apprentissage de l'alphabet dactylologique,
+        restent difficiles sans interprète. **SignWrite** est un outil accessible en ligne, sans installation, qui
+        transforme un geste ou une écriture en texte.
+
+        ### Fonctionnalités
+        - **Langue des signes** : import d'image ou photo webcam, résultat avec confiance et top 3 des lettres.
+        - **Écriture manuscrite** : dessin ou import d'image, une lettre ou plusieurs (mot, phrase avec espaces).
+        - **Accents français** : é, è, ê, ë, à, â, ù, û, ü, î, ï, ô, ç.
+        - **Casse** : automatique, tout en majuscules ou tout en minuscules.
+        - **Construction de texte** : ajout, espace, retour arrière, effacement, suggestions de mots,
+          téléchargement en .txt et historique des prédictions.
+
+        ### Technologies
+        Python, TensorFlow / Keras, Streamlit, Pillow, NumPy et pandas.
+        """)
+    with t2:
+        md("""
+        Chaque mode a **son propre modèle** et son propre prétraitement, car les données et les formats d'entrée
+        sont très différents.
+
+        ### Modèle de la langue des signes
+        - **Type** : transfert d'apprentissage avec **MobileNetV2**, entrée 224×224×3, **26 classes** (A-Z).
+        - **Tête de classification** : GlobalAveragePooling, Dropout 0,3, Dense 26 (softmax).
+        - **Préparation de l'image** : orientation corrigée, image complétée en carré avec la couleur du fond
+          (rien n'est coupé), puis redimensionnée en 224×224.
+        - **Pourquoi MobileNetV2** : léger et rapide, adapté à un hébergement gratuit, et le transfert
+          d'apprentissage donne de bons résultats avec peu de données.
+
+        ### Modèle d'écriture manuscrite
+        - **Type** : réseau convolutif (CNN) entraîné de zéro sur **EMNIST ByClass**, entrée 28×28×1, **52 classes**
+          (A-Z puis a-z).
+        - **Architecture** : deux blocs Conv + BatchNorm + MaxPool + Dropout (32 puis 64 filtres), Dense 256,
+          Dropout 0,4, Dense 52.
+        - **Prétraitement** : trait blanc sur fond noir comme EMNIST, segmentation des lettres de gauche à droite,
+          détection des espaces, mise au format 28×28.
+        - **Accents** : détectés par des règles géométriques (position et forme des petits tracés), car le réseau
+          ne connaît que 52 classes.
+        - **Casse** : pour les lettres de même forme en majuscule et minuscule (%s), la casse est déduite de la
+          taille du tracé, car EMNIST normalise la taille des lettres.
+        """ % AMBIG_TXT)
+    with t3:
+        md("""
+        ### Ce que mesure la confiance
+        Le pourcentage affiché est la **probabilité que le modèle attribue à la lettre proposée** (sortie softmax).
+        Il indique à quel point le modèle « hésite » entre les lettres. **Ce n'est pas une garantie** que la lettre
+        soit correcte : un modèle peut se tromper avec une confiance élevée, notamment sur des images très
+        différentes de celles de son entraînement (fond chargé, faible lumière, main décentrée).
+
+        ### Seuil « fiable » / « incertain »
+        Le seuil est réglable dans le menu de la page de test (60 % par défaut).
+        """)
+        st.dataframe(pd.DataFrame({
+            "Confiance": ["≥ seuil", "< seuil"],
+            "Message": ["Résultat fiable", "Résultat incertain"],
+            "Conseil": ["Vérifier tout de même visuellement", "Reprendre une image plus nette (fond uni, bon contraste)"]}),
+            hide_index=True, width="stretch")
+        md("""
+        ### Pour un mot ou une phrase
+        La confiance affichée est celle de la **lettre la moins sûre** ; le détail lettre par lettre est donné
+        dans le graphique des résultats.
+
+        ### Comment la fiabilité est évaluée
+        - **Écriture** : jeu de test officiel d'EMNIST, accuracy avec casse (A différent de a) et sans tenir compte
+          de la casse, matrice de confusion.
+        - **Signes** : photos personnelles hors base d'entraînement, présence de la bonne lettre dans le top 3,
+          confusions entre lettres proches.
+        - **Confiance** : accuracy par tranche de confiance et choix du seuil.
+        """)
+    with t4:
+        md("""
+        - Reconnaissance de **lettres** uniquement, pas de mots entiers.
+        - Écriture en **lettres d'imprimerie** uniquement (pas de cursive).
+        - Un accent qui **touche** la lettre ne peut pas être séparé.
+        - La casse des lettres ambiguës dépend de la **taille du tracé**.
+        - Signes : fond uni, bonne lumière et main centrée recommandés. **J** et **Z** sont des gestes en
+          mouvement : une photo fixe ne les représente pas fidèlement.
+        - La webcam prend une **photo** : ce n'est pas de la reconnaissance en temps réel.
+        - Les suggestions viennent d'une petite liste de mots et ne remplacent pas un correcteur orthographique.
+        - Hébergement gratuit : mise en veille après inactivité et ressources limitées.
+        """)
+    st.write("")
+    st.button("Essayer l'application", type="primary", on_click=go_test)
+
+
 # ----------------------------- Barre latérale -----------------------------
 with st.sidebar:
-    st.markdown(f"## 🤟 {APP_NAME}")
+    st.markdown('<div style="display:flex;align-items:center;gap:.6rem">' + LOGO_SVG.format(s=44) +
+                '<div class="brand">Sign<span>Write</span></div></div>', unsafe_allow_html=True)
+    st.radio("Navigation", [PAGE_HOME, PAGE_TEST, PAGE_ABOUT], key="page", label_visibility="collapsed")
+    st.markdown("---")
+page = st.session_state.page
+if page == PAGE_HOME:
+    render_home()
+    st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
+                unsafe_allow_html=True)
+    st.stop()
+if page == PAGE_ABOUT:
+    render_about()
+    st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
+                unsafe_allow_html=True)
+    st.stop()
+
+# ----------------------------- Page de test : réglages -----------------------------
+with st.sidebar:
     mode = st.radio("Mode", [MODE_SIGN, MODE_WRITE], label_visibility="collapsed")
     threshold = st.slider("Seuil de confiance (%)", 30, 95, 60,
                           help="En dessous de ce seuil, le résultat est signalé comme incertain.")
@@ -266,13 +481,9 @@ with st.sidebar:
     if mode == MODE_SIGN and sign_model is not None:
         st.caption(f"Modèle des signes utilisé : {SIGN_MODEL_NAME}")
 
-st.markdown(f"""
-<div class="hero">
-  <div class="hero-title">🤟 {APP_NAME}</div>
-  <div class="hero-sub">Reconnaissez une lettre de la langue des signes ou une lettre écrite à la main,
-  puis construisez des mots.</div>
-</div>
-""", unsafe_allow_html=True)
+st.markdown('<div class="page-head"><div class="t">Tester l\'application</div>'
+            '<div class="s">Fournissez une image, lancez l\'analyse, puis composez votre texte.</div></div>',
+            unsafe_allow_html=True)
 
 model_ok = uni_model is not None or (sign_model is not None if mode == MODE_SIGN else write_model is not None)
 if not model_ok:
@@ -399,7 +610,7 @@ with right:
         st.caption("💡 Suggestions de mots (cliquez pour remplacer le mot en cours)")
         for col, sug in zip(st.columns(len(suggestions)), suggestions):
             col.button(sug, key=f"sug_{sug}", on_click=apply_suggestion, args=(sug,))
-    st.download_button("💾 Télécharger le texte", word, file_name="texte_signlens.txt",
+    st.download_button("💾 Télécharger le texte", word, file_name="texte_signwrite.txt",
                        mime="text/plain", disabled=not word.strip())
 
 st.markdown("---")
@@ -407,21 +618,5 @@ if st.session_state.history:
     st.subheader("Historique des prédictions")
     st.dataframe(pd.DataFrame(st.session_state.history[:10]), hide_index=True)
 
-with st.expander("À propos de ce projet"):
-    st.markdown(f"""
-**{APP_NAME}** réunit deux modèles de Deep Learning.
-
-- **Langue des signes** : MobileNetV2 pré-entraîné (transfert d'apprentissage), adapté à des photos de mains
-  qui signent les lettres de l'alphabet.
-- **Écriture manuscrite** : un réseau convolutif entraîné sur EMNIST (lettres majuscules et minuscules
-  écrites à la main). Les images sont recadrées, centrées et réduites en 28×28 comme dans la base.
-
-**Limites** : l'écriture en lettres d'imprimerie fonctionne, pas l'écriture cursive. Le modèle ne connaît que
-A-Z et a-z : les accents français (é è ê ë à â ù û ü î ï ô ç) sont détectés séparément par leur position et leur
-forme, à condition d'être tracés sans toucher la lettre. Pour les lettres dont la majuscule et la minuscule ont la même forme ({AMBIG_TXT}),
-la casse est déduite de la taille du tracé. Les lettres **J** et **Z** sont des gestes en mouvement :
-une photo fixe ne les représente pas fidèlement.
-
-Les mots et phrases sont composés lettre par lettre ; les suggestions viennent d'une petite liste
-(`mots.txt`, à compléter) et ne constituent pas un vrai correcteur orthographique.
-""")
+st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
+            unsafe_allow_html=True)
