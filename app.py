@@ -26,6 +26,24 @@ try:  # le dessin est optionnel
 except Exception:
     CANVAS_OK = False
 
+try:  # la vidéo est optionnelle (pip install streamlit-webrtc av)
+    import av
+    from streamlit_webrtc import WebRtcMode, webrtc_streamer
+    WEBRTC_OK = True
+except Exception:
+    WEBRTC_OK = False
+
+
+class FrameKeeper:
+    """Garde la dernière image du flux vidéo (une instance par visiteur)."""
+    def __init__(self):
+        self.last = None
+
+    def recv(self, frame):
+        self.last = frame.to_ndarray(format="rgb24")
+        return frame
+
+
 APP_NAME = "SignLens"
 IMG_SIZE = 224
 BASE = pathlib.Path(__file__).parent
@@ -183,7 +201,7 @@ def draw_canvas(width, height, stroke, key):
 
 
 # ----------------------------- État et callbacks -----------------------------
-for k, v in {"result": None, "word": "", "history": [], "canvas_key": 0}.items():
+for k, v in {"result": None, "word": "", "history": [], "canvas_key": 0, "snap": None}.items():
     st.session_state.setdefault(k, v)
 
 
@@ -275,17 +293,33 @@ with left:
     img, source, from_canvas, multi, spaces = None, None, False, False, False
 
     if mode == MODE_SIGN:
-        src = st.radio("Source", ["📁 Importer une image", "📷 Webcam"], horizontal=True,
-                       label_visibility="collapsed")
+        sources = ["📁 Importer une image", "📷 Webcam (photo)"] + (["🎥 Webcam (vidéo)"] if WEBRTC_OK else [])
+        src = st.radio("Source", sources, horizontal=True, label_visibility="collapsed")
         if src.startswith("📁"):
             f = st.file_uploader("Image du signe", type=["jpg", "jpeg", "png"], label_visibility="collapsed")
             if f is not None:
                 img, source = Image.open(f), "Import"
                 st.image(img, width=340)
-        else:
-            f = st.camera_input("Photo de votre main", label_visibility="collapsed")
+        elif src.startswith("📷"):
+            st.caption("Si la caméra ne s'affiche pas : autorisez-la dans le navigateur (cadenas à gauche de l'adresse), "
+                       "fermez Teams/Zoom, puis rechargez la page. Sinon, utilisez « Importer une image ».")
+            f = st.camera_input("Photo de votre main", key="cam_signes", label_visibility="collapsed")
             if f is not None:
                 img, source = Image.open(f), "Webcam"
+        else:
+            ctx = webrtc_streamer(
+                key="video_signes", mode=WebRtcMode.SENDRECV, video_processor_factory=FrameKeeper,
+                media_stream_constraints={"video": True, "audio": False},
+                rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]})
+            if st.button("📸 Capturer l'image"):
+                last = ctx.video_processor.last if ctx.video_processor else None
+                if last is None:
+                    st.warning("Démarrez la vidéo (bouton START) puis réessayez.")
+                else:
+                    st.session_state.snap = Image.fromarray(last)
+            if st.session_state.get("snap") is not None:
+                img, source = st.session_state.snap, "Vidéo"
+                st.image(img, caption="Image capturée", width=340)
     else:
         src = st.radio("Source", ["✏️ Dessiner", "📁 Importer une image"], horizontal=True,
                        label_visibility="collapsed")
