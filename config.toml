@@ -1,21 +1,17 @@
-# Thème et réglages de SignWrite.
-# Streamlit lit ce fichier uniquement s'il est dans le dossier ".streamlit" à la racine du projet.
+# Thème sombre de SignWrite.
+# Ce fichier DOIT se trouver dans le dossier ".streamlit" à la racine du projet (.streamlit/config.toml),
+# sinon Streamlit l'ignore et utilise son thème par défaut.
 
 [theme]
-base = "light"
+base = "dark"
+primaryColor = "#7C9CFF"
+backgroundColor = "#0A0D14"
+secondaryBackgroundColor = "#121723"
+textColor = "#E9EDF6"
 font = "sans serif"
-
-[theme.light]
-primaryColor = "#2563EB"
-backgroundColor = "#F7F9FE"
-secondaryBackgroundColor = "#EAF0FF"
-textColor = "#0F172A"
-
-[theme.dark]
-primaryColor = "#5B9DFF"
-backgroundColor = "#0B1530"
-secondaryBackgroundColor = "#13244A"
-textColor = "#EAF0FF"
 
 [server]
 maxUploadSize = 10
+
+[browser]
+gatherUsageStats = false
