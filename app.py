@@ -54,161 +54,101 @@ AMBIG_TXT = ", ".join(sorted(AMBIGUOUS))   # liste affichée = liste réellement
 LOGO_PATH = BASE / "logo.png"
 LOGO_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="{s}" height="{s}">'
-    '<defs><linearGradient id="sw-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C9CFF"/>'
-    '<stop offset="1" stop-color="#F08BC4"/></linearGradient></defs>'
-    '<rect x="1" y="1" width="128" height="128" rx="30" fill="#131928" stroke="#2A3350" stroke-width="1.5"/>'
-    '<g fill="url(#sw-g)"><rect x="30" y="34" width="14" height="44" rx="7"/><rect x="46" y="26" width="14" height="52" rx="7"/>'
+    '<rect x="1" y="1" width="128" height="128" rx="28" fill="#EAF0FF" stroke="#C9D5F2"/>'
+    '<g fill="#1D4ED8"><rect x="30" y="34" width="14" height="44" rx="7"/><rect x="46" y="26" width="14" height="52" rx="7"/>'
     '<rect x="62" y="30" width="14" height="48" rx="7"/><rect x="78" y="40" width="14" height="38" rx="7"/>'
     '<rect x="30" y="62" width="62" height="36" rx="16"/>'
     '<rect x="16" y="62" width="14" height="30" rx="7" transform="rotate(-25 23 77)"/></g>'
-    '<path d="M26 112Q48 102 64 112T104 110" fill="none" stroke="#F08BC4" stroke-width="5" stroke-linecap="round"/></svg>')
+    '<path d="M26 112Q48 102 64 112T104 110" fill="none" stroke="#DB2777" stroke-width="5" stroke-linecap="round"/></svg>')
 
-st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide",
-                   initial_sidebar_state="collapsed")
-
-# Design sombre : les couleurs sont fixées ici (aucune détection du thème du navigateur), donc le texte est
-# toujours lisible. Le fichier .streamlit/config.toml (base = "dark") habille en plus les widgets Streamlit.
+st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap');
-:root{
-  color-scheme:dark;
-  --bg:#0A0D14; --bg2:#0E121B; --surface:#121723; --surface2:#171D2C;
-  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
-  --text:#E9EDF6; --muted:#9AA6BD; --faint:#6B778F;
-  --a1:#7C9CFF; --a2:#B58CFF; --a3:#F08BC4;
-  --grad:linear-gradient(120deg,#7C9CFF 0%,#B58CFF 55%,#F08BC4 100%);
-  --serif:'Fraunces',Georgia,'Times New Roman',serif;
-  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-}
-html,body{color-scheme:dark}
-.stApp{
-  background:
-    radial-gradient(1100px 520px at 10% -8%,rgba(124,156,255,.14),transparent 60%),
-    radial-gradient(900px 480px at 96% 0%,rgba(240,139,196,.10),transparent 55%),
-    var(--bg) !important;
-  background-attachment:fixed !important;
-  color:var(--text);font-family:var(--sans)}
-[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stMain"]{background:transparent !important}
-.stAppDeployButton{display:none}
-.block-container{padding-top:3.4rem;max-width:1180px}
-
-/* ---- Texte ---- */
-.stApp p,.stApp li,.stApp label,.stApp span,[data-testid="stMarkdownContainer"]{color:var(--text)}
-[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:var(--muted) !important}
-h1,h2,h3,h4,h5{color:var(--text) !important;letter-spacing:-.01em}
-[data-testid="stHeading"] h2,[data-testid="stHeading"] h3{font-family:var(--serif);font-weight:600;letter-spacing:-.015em}
-a{color:var(--a1)}
-hr{border-color:var(--line) !important}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px}
-::-webkit-scrollbar-track{background:transparent}
-
-/* ---- Barre du haut ---- */
-.st-key-topbar{border-bottom:1px solid var(--line);margin-bottom:1.8rem;padding-bottom:.7rem}
-.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:center}
-.brand{font-family:var(--serif);font-size:1.55rem;font-weight:600;color:var(--text);letter-spacing:-.01em}
-.brand span{font-style:italic;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.st-key-topbar button[role="radio"],.st-key-topbar [data-testid^="stBaseButton-segmented"]{
-  background:transparent !important;border:1px solid transparent !important;border-radius:999px !important;
-  color:var(--muted) !important;font-weight:500;padding:.35rem 1rem}
-.st-key-topbar button[role="radio"] p,.st-key-topbar [data-testid^="stBaseButton-segmented"] p{color:inherit !important}
-.st-key-topbar button[role="radio"]:hover,.st-key-topbar [data-testid^="stBaseButton-segmented"]:hover{color:var(--text) !important;background:rgba(255,255,255,.05) !important}
-.st-key-topbar button[aria-checked="true"],.st-key-topbar [data-testid="stBaseButton-segmented_controlActive"]{
-  background:rgba(124,156,255,.14) !important;border-color:rgba(124,156,255,.45) !important;color:#fff !important}
-.st-key-topbar [data-testid="stColumn"]:last-child{align-items:flex-end}
-.st-key-topbar [data-testid="stButtonGroup"],.st-key-topbar [data-baseweb="button-group"]{background:transparent !important;border:0 !important;gap:.25rem;justify-content:flex-end}
-
-/* ---- Accueil ---- */
-.hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:2rem;
-  padding:3rem 3rem;margin-bottom:1.6rem;border-radius:26px;border:1px solid var(--line2);
-  background:
-    radial-gradient(620px 280px at 100% 0%,rgba(240,139,196,.17),transparent 60%),
-    radial-gradient(720px 340px at 0% 100%,rgba(124,156,255,.18),transparent 60%),
-    linear-gradient(180deg,#151B2A,#0F1420);
-  box-shadow:0 28px 70px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
-.eyebrow{display:inline-block;font-size:.74rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
-  color:var(--a1);border:1px solid rgba(124,156,255,.32);background:rgba(124,156,255,.08);
-  padding:.32rem .8rem;border-radius:999px;margin-bottom:1.1rem}
-.hero-title{font-family:var(--serif);font-size:3.9rem;font-weight:600;line-height:1.04;letter-spacing:-.025em;color:#fff}
-.hero-title em{font-style:italic;background:var(--grad);-webkit-background-clip:text;background-clip:text;
-  -webkit-text-fill-color:transparent;padding-right:.06em}
-.hero-sub{color:var(--muted);font-size:1.14rem;margin-top:1rem;max-width:34rem;line-height:1.6}
-.hero-logo{flex:0 0 auto;filter:drop-shadow(0 12px 30px rgba(124,156,255,.28))}
-@media (max-width:760px){.hero{flex-direction:column-reverse;align-items:flex-start;padding:2rem 1.5rem}.hero-title{font-size:2.7rem}}
-
-.page-head{padding:.1rem 0 .2rem 0;margin-bottom:1.2rem}
-.page-head .t{font-family:var(--serif);font-size:2.1rem;font-weight:600;color:var(--text);letter-spacing:-.02em}
-.page-head .t::after{content:"";display:block;width:3.2rem;height:3px;border-radius:3px;background:var(--grad);margin-top:.5rem}
-.page-head .s{color:var(--muted);margin-top:.5rem}
-
-.card,.feat,.stat{background:linear-gradient(180deg,var(--surface2),var(--surface));border:1px solid var(--line);
-  border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 34px rgba(0,0,0,.35)}
-.card{padding:1.2rem 1.4rem}
-.feat{position:relative;overflow:hidden;padding:1.5rem 1.5rem 1.4rem;height:100%;min-height:12.5rem;transition:transform .2s ease,border-color .2s ease}
-.feat:hover{transform:translateY(-3px);border-color:var(--line2)}
-.feat::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--grad)}
-.feat .ico{width:2.6rem;height:2.6rem;border-radius:13px;display:flex;align-items:center;justify-content:center;
-  font-size:1.25rem;margin-bottom:.9rem;background:rgba(124,156,255,.12);border:1px solid rgba(124,156,255,.28)}
-.feat.pink .ico{background:rgba(240,139,196,.12);border-color:rgba(240,139,196,.3)}
-.feat h4{margin:.1rem 0 .5rem 0;font-size:1.12rem;font-weight:600;color:var(--text) !important}
-.feat p{color:var(--muted) !important;margin:0;font-size:.96rem;line-height:1.6}
-.stat{padding:1rem 1rem;text-align:center}
-.stat b{display:block;font-family:var(--serif);font-size:2.2rem;font-weight:600;line-height:1.15;
-  background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.stat span{color:var(--muted) !important;font-size:.88rem}
-
-.step{display:flex;gap:1rem;align-items:flex-start;margin:.85rem 0}
-.step i{flex:0 0 2.2rem;height:2.2rem;border-radius:50%;background:var(--grad);color:#0A0D14;font-style:normal;
-  font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(124,156,255,.28)}
-.step div{color:var(--muted) !important;line-height:1.6;padding-top:.1rem}
-.step div b{color:var(--text) !important;font-weight:600}
-.note{border:1px solid rgba(240,139,196,.24);border-left:3px solid var(--a3);background:rgba(240,139,196,.07);
-  border-radius:12px;padding:.85rem 1.1rem;color:#F1D4E5 !important}
-.note b{color:#fff !important}
-
-/* ---- Résultat ---- */
-.letter{font-family:var(--serif);font-weight:600;line-height:1.05;background:var(--grad);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.conf{font-size:1.05rem;font-weight:500;color:var(--muted) !important;margin-top:.3rem}
-.row{display:flex;align-items:center;gap:.8rem;margin:.45rem 0}
-.row b{width:1.6rem;font-size:1.1rem;color:var(--text) !important}
-.bar-wrap{flex:1;background:rgba(255,255,255,.07);border-radius:8px;height:8px;overflow:hidden}
-.bar{height:8px;border-radius:8px;background:var(--grad)}
-.row span{width:4.5rem;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted) !important;font-size:.92rem}
-.word{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:2rem;letter-spacing:.3rem;
-  min-height:3.5rem;color:var(--text) !important;padding:.55rem 1.1rem;border-radius:14px;
-  border:1px dashed var(--line2);background:var(--bg2);word-break:break-word}
-.small{color:var(--muted) !important;font-size:.92rem}
-.footer{color:var(--faint) !important;font-size:.84rem;text-align:center;padding:1.6rem 0 .4rem 0}
-
-/* ---- Boutons ---- */
-div.stButton>button,div.stDownloadButton>button,[data-testid="stFileUploaderDropzone"] button{
-  border-radius:12px;border:1px solid var(--line2);background:var(--surface2);color:var(--text);
-  font-weight:500;transition:all .15s ease}
-div.stButton>button:hover,div.stDownloadButton>button:hover{border-color:var(--a1);background:#1D2536;color:#fff}
-div.stButton>button p,div.stDownloadButton>button p{color:inherit !important}
-div.stButton>button[kind="primary"],button[data-testid="stBaseButton-primary"]{
-  background:var(--grad) !important;border:0 !important;color:#0A0D14 !important;font-weight:600;
-  box-shadow:0 8px 24px rgba(124,156,255,.28)}
-div.stButton>button[kind="primary"]:hover,button[data-testid="stBaseButton-primary"]:hover{filter:brightness(1.08);transform:translateY(-1px)}
-div.stButton>button[kind="primary"] p,button[data-testid="stBaseButton-primary"] p{color:#0A0D14 !important}
-div.stButton>button:disabled,div.stDownloadButton>button:disabled{opacity:.4}
-
-/* ---- Widgets Streamlit ---- */
-[data-testid="stExpander"] details{background:var(--surface) !important;border:1px solid var(--line) !important;border-radius:14px !important}
-[data-testid="stExpander"] summary:hover{color:#fff}
-[data-testid="stFileUploaderDropzone"]{background:var(--surface) !important;border:1px dashed var(--line2) !important;border-radius:14px}
-[data-testid="stFileUploaderDropzone"] *{color:var(--muted)}
-[data-testid="stFileUploaderDropzone"] button{color:var(--text)}
-button[role="tab"]{color:var(--muted) !important}
-button[role="tab"][aria-selected="true"]{color:var(--text) !important}
-[data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:14px;overflow:hidden}
-[data-testid="stAlert"]{border-radius:12px}
-[data-testid="stCameraInput"]{border-radius:14px;overflow:hidden}
-iframe[title*="canvas"]{border-radius:14px;border:1px solid var(--line2);box-shadow:0 14px 34px rgba(0,0,0,.4);background:#fff}
+:root{--blue:#1D4ED8;--blue2:#2563EB;--pink:#DB2777;--pink2:#EC4899;--navy:#0B1B4D;--ink:#0F172A;--muted:#5B6785;--line:#DDE5F7}
+.block-container{padding-top:4.2rem;max-width:1200px}
+h1,h2,h3,h4{color:var(--navy);letter-spacing:-.2px}
+.hero{background:linear-gradient(120deg,#0B1B4D 0%,#1D4ED8 58%,#DB2777 130%);padding:2.6rem 2.4rem;
+      border-radius:20px;color:#fff;margin-bottom:1.4rem;box-shadow:0 10px 30px rgba(29,78,216,.22)}
+.hero-title{font-size:2.8rem;font-weight:800;letter-spacing:.3px;line-height:1.1}
+.hero-title span{color:#FBA8D0}
+.hero-sub{opacity:.95;font-size:1.15rem;margin-top:.6rem;max-width:46rem}
+.page-head{border-left:6px solid var(--pink);padding:.2rem 0 .2rem 1rem;margin-bottom:1rem}
+.page-head .t{font-size:1.7rem;font-weight:800;color:var(--navy)}
+.page-head .s{color:var(--muted)}
+.card{border:1px solid var(--line);border-radius:16px;padding:1.2rem 1.4rem;background:#fff;
+      box-shadow:0 2px 10px rgba(15,23,42,.05)}
+.feat{border:1px solid var(--line);border-top:4px solid var(--blue2);border-radius:16px;padding:1.2rem 1.3rem;
+      background:#fff;height:100%;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+.feat.pink{border-top-color:var(--pink2)}
+.feat h4{margin:.1rem 0 .5rem 0;color:var(--navy)}
+.feat p{color:var(--muted);margin:0;font-size:.97rem;line-height:1.5}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem;text-align:center}
+.stat b{display:block;font-size:1.7rem;color:var(--blue);line-height:1.2}
+.stat span{color:var(--muted);font-size:.9rem}
+.step{display:flex;gap:.9rem;align-items:flex-start;margin:.7rem 0}
+.step i{flex:0 0 2.2rem;height:2.2rem;border-radius:50%;background:linear-gradient(135deg,var(--blue2),var(--pink2));
+        color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step div{color:var(--ink)}
+.note{border-left:5px solid var(--pink2);background:#FFF1F8;border-radius:10px;padding:.8rem 1rem;color:#5B1038}
+.letter{font-weight:800;line-height:1.1;background:linear-gradient(135deg,#1D4ED8,#EC4899);
+        -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.conf{font-size:1.15rem;font-weight:600;color:var(--navy)}
+.row{display:flex;align-items:center;gap:.8rem;margin:.35rem 0}
+.row b{width:1.6rem;font-size:1.1rem;color:var(--navy)}
+.bar-wrap{flex:1;background:#E3EAF8;border-radius:8px;height:10px;overflow:hidden}
+.bar{height:10px;background:linear-gradient(90deg,#2563EB,#EC4899)}
+.row span{width:4.5rem;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.word{font-family:monospace;font-size:2.2rem;letter-spacing:.35rem;min-height:3.4rem;color:var(--navy);
+      padding:.5rem 1rem;border-radius:12px;border:1.5px dashed #93A7DB;background:#fff}
+.small{color:var(--muted);font-size:.9rem}
+.footer{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem 0 .4rem 0}
+div.stButton>button[kind="primary"]{background:linear-gradient(90deg,#1D4ED8,#DB2777);border:0;color:#fff;font-weight:600}
+div.stButton>button{border-radius:10px}
+[data-testid="stSidebar"]{border-right:1px solid var(--line)}
+.brand{font-size:1.5rem;font-weight:800;color:var(--navy)}
+[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"]{display:none}
+.brand span{color:var(--pink)}
+.st-key-topbar{border-bottom:1px solid var(--line);margin-bottom:1.4rem}
+.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:flex-end}
+.st-key-topbar .brand-box{padding-bottom:.5rem}
+.st-key-page{margin-bottom:-1px}
 </style>
 """, unsafe_allow_html=True)
+
+# Mode sombre : le thème réellement affiché est détecté côté navigateur (couleur du texte de l'application),
+# ce qui reste correct au premier chargement et après un changement de thème (st.context.theme peut se tromper).
+st.markdown("""
+<style>
+html.sw-dark{--blue:#7FA8FF;--navy:#EAF0FF;--ink:#EAF0FF;--muted:#A9B6DA;--line:#2B3C70}
+.sw-dark .stApp,.sw-dark [data-testid="stAppViewContainer"],.sw-dark [data-testid="stHeader"]{background:#0B1530 !important}
+.sw-dark [data-testid="stExpander"] details{background:#13244A !important;border-color:#2B3C70 !important}
+.sw-dark .feat,.sw-dark .stat,.sw-dark .card,.sw-dark .word{background:#13244A !important;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.sw-dark .note{background:#3A1230 !important;color:#FFD6EA !important}
+.sw-dark .bar-wrap{background:#26345F !important}
+.sw-dark .brand span{color:#F472B6}
+.sw-dark .step div,.sw-dark .row span{color:#EAF0FF}
+</style>
+""", unsafe_allow_html=True)
+THEME_JS = """<script>
+(function () {
+  var P = window.parent, D = P.document;
+  function isDark() {
+    var el = D.querySelector('.stApp') || D.body;
+    var m = P.getComputedStyle(el).color.match(/[\\d.]+/g) || [0, 0, 0];
+    return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255 > 0.5;   // texte clair = thème sombre
+  }
+  function apply() {
+    var d = isDark(), root = D.documentElement;
+    if (root.classList.contains('sw-dark') !== d) root.classList.toggle('sw-dark', d);
+  }
+  if (!P.__swTheme) { P.__swTheme = apply; P.setInterval(apply, 1000); }
+  apply();
+})();
+</script>"""
+try:
+    st.html(THEME_JS, unsafe_allow_javascript=True)
+except TypeError:      # anciennes versions de Streamlit : pas de JavaScript dans st.html
+    pass
 
 
 # ----------------------------- Modèles -----------------------------
@@ -390,11 +330,10 @@ def keep_page():
 
 
 def render_home():
-    st.markdown('<div class="hero"><div><div class="eyebrow">Projet de Deep Learning</div>'
-                '<div class="hero-title">Sign<em>Write</em></div>'
+    st.markdown('<div class="hero"><div style="display:flex;align-items:center;gap:1.1rem">' + LOGO_SVG.format(s=72) +
+                '<div class="hero-title">Sign<span>Write</span></div></div>'
                 '<div class="hero-sub">De la langue des signes et de l\'écriture manuscrite au texte : '
-                'reconnaissez une lettre, puis composez vos mots.</div></div>'
-                '<div class="hero-logo">' + LOGO_SVG.format(s=120) + '</div></div>', unsafe_allow_html=True)
+                'reconnaissez une lettre, puis composez vos mots.</div></div>', unsafe_allow_html=True)
     st.markdown(
         f"**{APP_NAME}** est une application web qui reconnaît **une lettre de la langue des signes (A-Z)** "
         "à partir d'une photo de main, ainsi que **des lettres écrites à la main** (majuscules, minuscules et "
@@ -410,13 +349,13 @@ def render_home():
     st.write("")
     st.subheader("Ce que vous pouvez faire")
     c1, c2, c3 = st.columns(3, gap="medium")
-    c1.markdown('<div class="feat"><div class="ico">🤟</div><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
+    c1.markdown('<div class="feat"><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
                 'Le résultat affiche la lettre, la confiance et les 3 lettres les plus probables.</p></div>',
                 unsafe_allow_html=True)
-    c2.markdown('<div class="feat pink"><div class="ico">✍️</div><h4>Écriture manuscrite</h4><p>Dessinez sur le canevas ou importez une image : '
+    c2.markdown('<div class="feat pink"><h4>Écriture manuscrite</h4><p>Dessinez sur le canevas ou importez une image : '
                 'une lettre, un mot ou une phrase, avec détection des espaces et des accents.</p></div>',
                 unsafe_allow_html=True)
-    c3.markdown('<div class="feat"><div class="ico">🧩</div><h4>Composition de texte</h4><p>Ajoutez les lettres au texte, profitez des '
+    c3.markdown('<div class="feat"><h4>Composition de texte</h4><p>Ajoutez les lettres au texte, profitez des '
                 'suggestions de mots, puis téléchargez le résultat en fichier .txt.</p></div>', unsafe_allow_html=True)
     st.write("")
     st.subheader("Comment ça marche")
