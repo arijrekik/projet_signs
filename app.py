@@ -54,101 +54,252 @@ AMBIG_TXT = ", ".join(sorted(AMBIGUOUS))   # liste affichée = liste réellement
 LOGO_PATH = BASE / "logo.png"
 LOGO_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="{s}" height="{s}">'
-    '<rect x="1" y="1" width="128" height="128" rx="28" fill="#EAF0FF" stroke="#C9D5F2"/>'
-    '<g fill="#1D4ED8"><rect x="30" y="34" width="14" height="44" rx="7"/><rect x="46" y="26" width="14" height="52" rx="7"/>'
+    '<defs><linearGradient id="sw-g" x1="0" y1="0" x2="1" y2="1"><stop class="lg-s1" offset="0"/>'
+    '<stop class="lg-s2" offset="1"/></linearGradient></defs>'
+    '<rect class="lg-bg" x="1" y="1" width="128" height="128" rx="30" stroke-width="1.5"/>'
+    '<g fill="url(#sw-g)"><rect x="30" y="34" width="14" height="44" rx="7"/><rect x="46" y="26" width="14" height="52" rx="7"/>'
     '<rect x="62" y="30" width="14" height="48" rx="7"/><rect x="78" y="40" width="14" height="38" rx="7"/>'
     '<rect x="30" y="62" width="62" height="36" rx="16"/>'
     '<rect x="16" y="62" width="14" height="30" rx="7" transform="rotate(-25 23 77)"/></g>'
-    '<path d="M26 112Q48 102 64 112T104 110" fill="none" stroke="#DB2777" stroke-width="5" stroke-linecap="round"/></svg>')
+    '<path class="lg-wave" d="M26 112Q48 102 64 112T104 110" fill="none" stroke-width="5" stroke-linecap="round"/></svg>')
 
-st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide",
+                   initial_sidebar_state="collapsed")
+
+# Design clair + sombre. Streamlit indique le thème actif par la propriété CSS "color-scheme" de .stApp
+# (thème du système par défaut, ou choix de l'utilisateur dans le menu ⋮ > Settings). Chaque couleur est donnée
+# en double avec light-dark(clair, sombre) : le design suit donc le thème, et les widgets natifs aussi
+# (voir .streamlit/config.toml, qui définit les deux thèmes).
 st.markdown("""
 <style>
-:root{--blue:#1D4ED8;--blue2:#2563EB;--pink:#DB2777;--pink2:#EC4899;--navy:#0B1B4D;--ink:#0F172A;--muted:#5B6785;--line:#DDE5F7}
-.block-container{padding-top:4.2rem;max-width:1200px}
-h1,h2,h3,h4{color:var(--navy);letter-spacing:-.2px}
-.hero{background:linear-gradient(120deg,#0B1B4D 0%,#1D4ED8 58%,#DB2777 130%);padding:2.6rem 2.4rem;
-      border-radius:20px;color:#fff;margin-bottom:1.4rem;box-shadow:0 10px 30px rgba(29,78,216,.22)}
-.hero-title{font-size:2.8rem;font-weight:800;letter-spacing:.3px;line-height:1.1}
-.hero-title span{color:#FBA8D0}
-.hero-sub{opacity:.95;font-size:1.15rem;margin-top:.6rem;max-width:46rem}
-.page-head{border-left:6px solid var(--pink);padding:.2rem 0 .2rem 1rem;margin-bottom:1rem}
-.page-head .t{font-size:1.7rem;font-weight:800;color:var(--navy)}
-.page-head .s{color:var(--muted)}
-.card{border:1px solid var(--line);border-radius:16px;padding:1.2rem 1.4rem;background:#fff;
-      box-shadow:0 2px 10px rgba(15,23,42,.05)}
-.feat{border:1px solid var(--line);border-top:4px solid var(--blue2);border-radius:16px;padding:1.2rem 1.3rem;
-      background:#fff;height:100%;box-shadow:0 2px 10px rgba(15,23,42,.05)}
-.feat.pink{border-top-color:var(--pink2)}
-.feat h4{margin:.1rem 0 .5rem 0;color:var(--navy)}
-.feat p{color:var(--muted);margin:0;font-size:.97rem;line-height:1.5}
-.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem;text-align:center}
-.stat b{display:block;font-size:1.7rem;color:var(--blue);line-height:1.2}
-.stat span{color:var(--muted);font-size:.9rem}
-.step{display:flex;gap:.9rem;align-items:flex-start;margin:.7rem 0}
-.step i{flex:0 0 2.2rem;height:2.2rem;border-radius:50%;background:linear-gradient(135deg,var(--blue2),var(--pink2));
-        color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center}
-.step div{color:var(--ink)}
-.note{border-left:5px solid var(--pink2);background:#FFF1F8;border-radius:10px;padding:.8rem 1rem;color:#5B1038}
-.letter{font-weight:800;line-height:1.1;background:linear-gradient(135deg,#1D4ED8,#EC4899);
-        -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.conf{font-size:1.15rem;font-weight:600;color:var(--navy)}
-.row{display:flex;align-items:center;gap:.8rem;margin:.35rem 0}
-.row b{width:1.6rem;font-size:1.1rem;color:var(--navy)}
-.bar-wrap{flex:1;background:#E3EAF8;border-radius:8px;height:10px;overflow:hidden}
-.bar{height:10px;background:linear-gradient(90deg,#2563EB,#EC4899)}
-.row span{width:4.5rem;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
-.word{font-family:monospace;font-size:2.2rem;letter-spacing:.35rem;min-height:3.4rem;color:var(--navy);
-      padding:.5rem 1rem;border-radius:12px;border:1.5px dashed #93A7DB;background:#fff}
-.small{color:var(--muted);font-size:.9rem}
-.footer{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem 0 .4rem 0}
-div.stButton>button[kind="primary"]{background:linear-gradient(90deg,#1D4ED8,#DB2777);border:0;color:#fff;font-weight:600}
-div.stButton>button{border-radius:10px}
-[data-testid="stSidebar"]{border-right:1px solid var(--line)}
-.brand{font-size:1.5rem;font-weight:800;color:var(--navy)}
-[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"]{display:none}
-.brand span{color:var(--pink)}
-.st-key-topbar{border-bottom:1px solid var(--line);margin-bottom:1.4rem}
-.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:flex-end}
-.st-key-topbar .brand-box{padding-bottom:.5rem}
-.st-key-page{margin-bottom:-1px}
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap');
+.stApp{
+  /* surfaces */
+  --bg:light-dark(#F6F7FB,#0A0D14); --bg2:light-dark(#EDEFF7,#0E121B);
+  --surface:light-dark(#FFFFFF,#121723); --surface2:light-dark(#FBFBFE,#171D2C); --surface-hover:light-dark(#EEF0FA,#1D2536);
+  --line:light-dark(rgba(25,35,75,.10),rgba(255,255,255,.08)); --line2:light-dark(rgba(25,35,75,.19),rgba(255,255,255,.16));
+  /* texte */
+  --text:light-dark(#151A2B,#E9EDF6); --title:light-dark(#0E1324,#FFFFFF);
+  --muted:light-dark(#5A647C,#9AA6BD); --faint:light-dark(#8A93A8,#6B778F);
+  /* accents */
+  --a1:light-dark(#4A5FE0,#7C9CFF); --a3:light-dark(#D6409F,#F08BC4);
+  --g1:light-dark(#4A5FE0,#7C9CFF); --g2:light-dark(#8A5CF0,#B58CFF); --g3:light-dark(#E0489E,#F08BC4);
+  --grad:linear-gradient(120deg,var(--g1) 0%,var(--g2) 55%,var(--g3) 100%);
+  --on-grad:light-dark(#FFFFFF,#0A0D14);
+  /* effets */
+  --sh:light-dark(rgba(30,42,100,.10),rgba(0,0,0,.40)); --sh-big:light-dark(rgba(30,42,100,.14),rgba(0,0,0,.50));
+  --hl:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.05));
+  --track:light-dark(rgba(25,35,75,.09),rgba(255,255,255,.07)); --hover:light-dark(rgba(25,35,75,.05),rgba(255,255,255,.05));
+  --halo1:light-dark(rgba(74,95,224,.10),rgba(124,156,255,.14)); --halo2:light-dark(rgba(224,72,158,.07),rgba(240,139,196,.10));
+  --ico-bg:light-dark(rgba(74,95,224,.10),rgba(124,156,255,.12)); --ico-bd:light-dark(rgba(74,95,224,.25),rgba(124,156,255,.28));
+  --ico2-bg:light-dark(rgba(224,72,158,.09),rgba(240,139,196,.12)); --ico2-bd:light-dark(rgba(224,72,158,.25),rgba(240,139,196,.30));
+  --sel-bg:light-dark(rgba(74,95,224,.10),rgba(124,156,255,.14)); --sel-bd:light-dark(rgba(74,95,224,.40),rgba(124,156,255,.45));
+  --sel-tx:light-dark(#2A3AA8,#FFFFFF);
+  --note-bg:light-dark(rgba(224,72,158,.07),rgba(240,139,196,.07)); --note-bd:light-dark(rgba(224,72,158,.25),rgba(240,139,196,.24));
+  --note-tx:light-dark(#5E1A43,#F1D4E5); --note-b:light-dark(#3B0F29,#FFFFFF);
+  --hero-top:light-dark(#FFFFFF,#151B2A); --hero-bot:light-dark(#EEF1FB,#0F1420);
+  --logo-bg:light-dark(#FFFFFF,#131928); --logo-line:light-dark(#D5DAEE,#2A3350);
+  --serif:'Fraunces',Georgia,'Times New Roman',serif;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+.lg-bg{fill:var(--logo-bg);stroke:var(--logo-line)}
+.lg-s1{stop-color:var(--g1)} .lg-s2{stop-color:var(--g3)} .lg-wave{stroke:var(--g3)}
+
+.stApp{
+  background:
+    radial-gradient(1100px 520px at 10% -8%,var(--halo1),transparent 60%),
+    radial-gradient(900px 480px at 96% 0%,var(--halo2),transparent 55%),
+    var(--bg) !important;
+  background-attachment:fixed !important;
+  color:var(--text);font-family:var(--sans)}
+[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stMain"]{background:transparent !important}
+.stAppDeployButton{display:none}
+.block-container{padding-top:3.4rem;max-width:1180px}
+
+/* ---- Texte ---- */
+.stApp p,.stApp li,.stApp label,.stApp span,[data-testid="stMarkdownContainer"]{color:var(--text)}
+[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:var(--muted) !important}
+h1,h2,h3,h4,h5{color:var(--text) !important;letter-spacing:-.01em}
+[data-testid="stHeading"] h2,[data-testid="stHeading"] h3{font-family:var(--serif);font-weight:600;letter-spacing:-.015em}
+a{color:var(--a1)}
+hr{border-color:var(--line) !important}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---- Barre du haut ---- */
+.st-key-topbar{border-bottom:1px solid var(--line);margin-bottom:1.8rem;padding-bottom:.7rem}
+.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:center}
+.brand{font-family:var(--serif);font-size:1.55rem;font-weight:600;color:var(--text);letter-spacing:-.01em}
+.brand span{font-style:italic;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.st-key-topbar button[role="radio"],.st-key-topbar [data-testid^="stBaseButton-segmented"]{
+  background:transparent !important;border:1px solid transparent !important;border-radius:999px !important;
+  color:var(--muted) !important;font-weight:500;padding:.35rem 1rem}
+.st-key-topbar button[role="radio"] p,.st-key-topbar [data-testid^="stBaseButton-segmented"] p{color:inherit !important}
+.st-key-topbar button[role="radio"]:hover,.st-key-topbar [data-testid^="stBaseButton-segmented"]:hover{color:var(--text) !important;background:var(--hover) !important}
+.st-key-topbar button[aria-checked="true"],.st-key-topbar [data-testid="stBaseButton-segmented_controlActive"]{
+  background:var(--sel-bg) !important;border-color:var(--sel-bd) !important;color:var(--sel-tx) !important}
+.st-key-topbar [data-testid="stColumn"]:last-child{align-items:flex-end}
+.st-key-topbar [data-testid="stButtonGroup"],.st-key-topbar [data-baseweb="button-group"]{background:transparent !important;border:0 !important;gap:.25rem;justify-content:flex-end}
+
+/* ---- Accueil ---- */
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:2rem;
+  padding:3rem 3rem;margin-bottom:1.6rem;border-radius:26px;border:1px solid var(--line2);
+  background:
+    radial-gradient(620px 280px at 100% 0%,var(--halo2),transparent 60%),
+    radial-gradient(720px 340px at 0% 100%,var(--halo1),transparent 60%),
+    linear-gradient(180deg,var(--hero-top),var(--hero-bot));
+  box-shadow:0 28px 70px var(--sh-big),inset 0 1px 0 var(--hl)}
+.eyebrow{display:inline-block;font-size:.74rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--a1);border:1px solid var(--ico-bd);background:var(--ico-bg);
+  padding:.32rem .8rem;border-radius:999px;margin-bottom:1.1rem}
+.hero-title{font-family:var(--serif);font-size:3.9rem;font-weight:600;line-height:1.04;letter-spacing:-.025em;color:var(--title)}
+.hero-title em{font-style:italic;background:var(--grad);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;padding-right:.06em}
+.hero-sub{color:var(--muted);font-size:1.14rem;margin-top:1rem;max-width:34rem;line-height:1.6}
+.hero-logo{flex:0 0 auto;filter:drop-shadow(0 12px 30px var(--halo1))}
+@media (max-width:760px){.hero{flex-direction:column-reverse;align-items:flex-start;padding:2rem 1.5rem}.hero-title{font-size:2.7rem}}
+
+.page-head{padding:.1rem 0 .2rem 0;margin-bottom:1.2rem}
+.page-head .t{font-family:var(--serif);font-size:2.1rem;font-weight:600;color:var(--text);letter-spacing:-.02em}
+.page-head .t::after{content:"";display:block;width:3.2rem;height:3px;border-radius:3px;background:var(--grad);margin-top:.5rem}
+.page-head .s{color:var(--muted);margin-top:.5rem}
+
+.card,.feat,.stat{background:linear-gradient(180deg,var(--surface),var(--surface2));border:1px solid var(--line);
+  border-radius:18px;box-shadow:inset 0 1px 0 var(--hl),0 14px 34px var(--sh)}
+.card{padding:1.2rem 1.4rem}
+.feat{position:relative;overflow:hidden;padding:1.5rem 1.5rem 1.4rem;height:100%;min-height:14rem;transition:transform .2s ease,border-color .2s ease}
+.feat:hover{transform:translateY(-3px);border-color:var(--line2)}
+.feat::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--grad)}
+.feat .ico{width:2.6rem;height:2.6rem;border-radius:13px;display:flex;align-items:center;justify-content:center;
+  font-size:1.25rem;margin-bottom:.9rem;background:var(--ico-bg);border:1px solid var(--ico-bd)}
+.feat.pink .ico{background:var(--ico2-bg);border-color:var(--ico2-bd)}
+.feat h4{margin:.1rem 0 .5rem 0;font-size:1.12rem;font-weight:600;color:var(--text) !important}
+.feat p{color:var(--muted) !important;margin:0;font-size:.96rem;line-height:1.6}
+.stat{padding:1rem 1rem;text-align:center}
+.stat b{display:block;font-family:var(--serif);font-size:2.2rem;font-weight:600;line-height:1.15;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.stat span{color:var(--muted) !important;font-size:.88rem}
+
+.step{display:flex;gap:1rem;align-items:flex-start;margin:.85rem 0}
+.step i{flex:0 0 2.2rem;height:2.2rem;border-radius:50%;background:var(--grad);color:var(--on-grad);font-style:normal;
+  font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px var(--halo1)}
+.step div{color:var(--muted) !important;line-height:1.6;padding-top:.1rem}
+.step div b{color:var(--text) !important;font-weight:600}
+.note{border:1px solid var(--note-bd);border-left:3px solid var(--a3);background:var(--note-bg);
+  border-radius:12px;padding:.85rem 1.1rem;color:var(--note-tx) !important}
+.note b{color:var(--note-b) !important}
+
+/* ---- Résultat ---- */
+.letter{font-family:var(--serif);font-weight:600;line-height:1.05;background:var(--grad);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.conf{font-size:1.05rem;font-weight:500;color:var(--muted) !important;margin-top:.3rem}
+.row{display:flex;align-items:center;gap:.8rem;margin:.45rem 0}
+.row b{width:1.6rem;font-size:1.1rem;color:var(--text) !important}
+.bar-wrap{flex:1;background:var(--track);border-radius:8px;height:8px;overflow:hidden}
+.bar{height:8px;border-radius:8px;background:var(--grad)}
+.row span{width:4.5rem;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted) !important;font-size:.92rem}
+.word{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:2rem;letter-spacing:.3rem;
+  min-height:3.5rem;color:var(--text) !important;padding:.55rem 1.1rem;border-radius:14px;
+  border:1px dashed var(--line2);background:var(--bg2);word-break:break-word}
+.small{color:var(--muted) !important;font-size:.92rem}
+.footer{color:var(--faint) !important;font-size:.84rem;text-align:center;padding:1.6rem 0 .4rem 0}
+
+/* ---- Boutons ---- */
+div.stButton>button,div.stDownloadButton>button,[data-testid="stFileUploaderDropzone"] button{
+  border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--text);
+  font-weight:500;transition:all .15s ease;box-shadow:0 1px 2px var(--sh)}
+div.stButton>button:hover,div.stDownloadButton>button:hover{border-color:var(--a1);background:var(--surface-hover);color:var(--text)}
+div.stButton>button p,div.stDownloadButton>button p{color:inherit !important}
+div.stButton>button[kind="primary"],button[data-testid="stBaseButton-primary"]{
+  background:var(--grad) !important;border:0 !important;color:var(--on-grad) !important;font-weight:600;
+  box-shadow:0 8px 24px var(--halo1)}
+div.stButton>button[kind="primary"]:hover,button[data-testid="stBaseButton-primary"]:hover{filter:brightness(1.08);transform:translateY(-1px)}
+div.stButton>button[kind="primary"] p,button[data-testid="stBaseButton-primary"] p{color:var(--on-grad) !important}
+div.stButton>button:disabled,div.stDownloadButton>button:disabled{opacity:.4}
+
+/* ---- Widgets Streamlit ---- */
+[data-testid="stExpander"] details{background:var(--surface) !important;border:1px solid var(--line) !important;border-radius:14px !important}
+[data-testid="stFileUploaderDropzone"]{background:var(--surface) !important;border:1px dashed var(--line2) !important;border-radius:14px}
+[data-testid="stFileUploaderDropzone"] *{color:var(--muted)}
+[data-testid="stFileUploaderDropzone"] button{color:var(--text)}
+button[role="tab"]{color:var(--muted) !important}
+button[role="tab"][aria-selected="true"]{color:var(--text) !important}
+[data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+[data-testid="stAlert"]{border-radius:12px}
+[data-testid="stCameraInput"]{border-radius:14px;overflow:hidden}
+.tbl-wrap{border:1px solid var(--line);border-radius:14px;overflow-x:auto;background:var(--surface)}
+.tbl{width:100%;border-collapse:collapse;font-size:.92rem}
+.tbl th,.tbl td{text-align:left !important;padding:.55rem .85rem;color:var(--text) !important;border-bottom:1px solid var(--line)}
+.tbl th{background:var(--bg2);color:var(--muted) !important;font-weight:500}
+.tbl tr:last-child td{border-bottom:0}
+/* éléments natifs de Streamlit : couleurs liées à notre thème (utile quand le thème est forcé par la bascule) */
+[data-testid="stToolbar"] button,[data-testid="stMainMenu"] button,[data-testid="stToolbar"] svg{color:var(--text) !important}
+[data-testid="stSpinner"],[data-testid="stSpinner"] *{color:var(--muted) !important}
+/* alertes (st.success / warning / info / error) */
+.stApp{--ok-bg:light-dark(#E6F6EE,#0E2F24); --ok-tx:light-dark(#14573A,#7ED5B0);
+  --wa-bg:light-dark(#FFF4DA,#3A2E0E); --wa-tx:light-dark(#7A5200,#F5CF73);
+  --in-bg:light-dark(#E7EFFD,#10294A); --in-tx:light-dark(#1E4A8F,#8FB8F5);
+  --er-bg:light-dark(#FDE9E9,#3B1518); --er-tx:light-dark(#8B1D1D,#F5A3A3)}
+[data-testid="stAlertContainer"]{border-radius:12px}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]){background:var(--ok-bg) !important;color:var(--ok-tx) !important}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]){background:var(--wa-bg) !important;color:var(--wa-tx) !important}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]){background:var(--in-bg) !important;color:var(--in-tx) !important}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]){background:var(--er-bg) !important;color:var(--er-tx) !important}
+[data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] p{color:inherit !important}
+/* boutons radio, cases à cocher, fichier importé, icônes d'aide */
+[data-testid="stRadioOption"]:not(:has(input:checked)) > div > div:first-child{background:var(--surface) !important;border-color:var(--line2) !important}
+[data-testid="stCheckbox"] label:not(:has(input:checked)) > div:not([data-testid]){background:var(--surface) !important;border-color:var(--line2) !important}
+[data-testid="stFileChips"] div{background:var(--bg2) !important;border-radius:10px}
+[data-testid="stFileChips"] *{color:var(--text) !important}
+[data-testid="stTooltipIcon"] svg{color:var(--muted) !important;opacity:1 !important}
+iframe[title*="canvas"]{border-radius:14px;border:1px solid var(--line2);box-shadow:0 14px 34px var(--sh);background:#fff}
 </style>
 """, unsafe_allow_html=True)
 
-# Mode sombre : le thème réellement affiché est détecté côté navigateur (couleur du texte de l'application),
-# ce qui reste correct au premier chargement et après un changement de thème (st.context.theme peut se tromper).
-st.markdown("""
-<style>
-html.sw-dark{--blue:#7FA8FF;--navy:#EAF0FF;--ink:#EAF0FF;--muted:#A9B6DA;--line:#2B3C70}
-.sw-dark .stApp,.sw-dark [data-testid="stAppViewContainer"],.sw-dark [data-testid="stHeader"]{background:#0B1530 !important}
-.sw-dark [data-testid="stExpander"] details{background:#13244A !important;border-color:#2B3C70 !important}
-.sw-dark .feat,.sw-dark .stat,.sw-dark .card,.sw-dark .word{background:#13244A !important;box-shadow:0 4px 16px rgba(0,0,0,.25)}
-.sw-dark .note{background:#3A1230 !important;color:#FFD6EA !important}
-.sw-dark .bar-wrap{background:#26345F !important}
-.sw-dark .brand span{color:#F472B6}
-.sw-dark .step div,.sw-dark .row span{color:#EAF0FF}
-</style>
-""", unsafe_allow_html=True)
-THEME_JS = """<script>
-(function () {
-  var P = window.parent, D = P.document;
-  function isDark() {
-    var el = D.querySelector('.stApp') || D.body;
-    var m = P.getComputedStyle(el).color.match(/[\\d.]+/g) || [0, 0, 0];
-    return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255 > 0.5;   // texte clair = thème sombre
-  }
-  function apply() {
-    var d = isDark(), root = D.documentElement;
-    if (root.classList.contains('sw-dark') !== d) root.classList.toggle('sw-dark', d);
-  }
-  if (!P.__swTheme) { P.__swTheme = apply; P.setInterval(apply, 1000); }
-  apply();
-})();
-</script>"""
-try:
-    st.html(THEME_JS, unsafe_allow_javascript=True)
-except TypeError:      # anciennes versions de Streamlit : pas de JavaScript dans st.html
-    pass
+
+# ----------------------------- Résultats mesurés du modèle des signes -----------------------------
+HIGH_CONF = 90        # au-dessus : « confiance élevée » ; la limite basse (« incertain ») se règle dans l'application
+
+
+def wilson(k, n, z=1.96):
+    """Intervalle de confiance à 95 % d'une proportion k/n (utile : peu de photos de test)."""
+    if n == 0:
+        return 0.0, 0.0
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * (p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5 / d
+    return c - h, c + h
+
+
+@st.cache_data
+def load_sign_eval():
+    """Lit resultats_signes.json (produit par l'évaluation sur vos photos). Renvoie None s'il est absent ou illisible :
+    l'application fonctionne alors sans chiffres. Les textes suivent ainsi toujours la dernière évaluation."""
+    try:
+        r = json.loads((BASE / "resultats_signes.json").read_text(encoding="utf-8"))
+        n, acc = int(r["photos"]), float(r["accuracy"])
+        wrong = {}
+        for _, pred in r.get("erreurs", []):
+            wrong[pred] = wrong.get(pred, 0) + 1
+        top_wrong = max(wrong.items(), key=lambda kv: kv[1]) if wrong else None
+        bins = [(str(b[0]), int(b[1]), float(b[2])) for b in r.get("par_tranche", [])]
+        lo, hi = wilson(round(acc * n), n)
+        return {"n": n, "acc": acc * 100, "k": round(acc * n), "lo": lo * 100, "hi": hi * 100,
+                "top3": float(r.get("top3", 0)) * 100, "bins": bins,
+                "top_wrong": top_wrong, "n_err": len(r.get("erreurs", [])),
+                "zero": [l for l, v in r.get("par_lettre", {}).items() if v == 0]}
+    except Exception:
+        return None
+
+
+SIGN_EVAL = load_sign_eval()
+
+
+def confidence_level(conf_pct, low):
+    """'high' (≥ 90 %), 'mid' (entre le seuil réglé et 90 %) ou 'low' (sous le seuil)."""
+    return "high" if conf_pct >= HIGH_CONF else "mid" if conf_pct >= low else "low"
 
 
 # ----------------------------- Modèles -----------------------------
@@ -230,6 +381,10 @@ def predict_sign(img):
     if bars[0][0] in ("J", "Z"):
         hint = ("J et Z sont des gestes en mouvement : une photo fixe ne les représente pas fidèlement, "
                 "le résultat peut être peu fiable.")
+    tw = SIGN_EVAL["top_wrong"] if SIGN_EVAL else None
+    if hint is None and tw and bars[0][0] == tw[0] and bars[0][1] * 100 < HIGH_CONF:
+        hint = (f"Sur nos photos de test, le modèle répond souvent « {tw[0]} » quand il se trompe "
+                f"({tw[1]} erreurs sur {SIGN_EVAL['n_err']}). Comparez avec les deux autres propositions.")
     return {"text": bars[0][0], "conf": bars[0][1], "bars": bars, "hint": hint,
             "bars_title": "Les 3 lettres les plus probables", "img": prepare_sign(img)}
 
@@ -310,11 +465,19 @@ def apply_suggestion(word):
 
 # ----------------------------- Pages -----------------------------
 PAGE_HOME, PAGE_TEST, PAGE_ABOUT = "Accueil", "Tester l'application", "À propos"
+THEME_LIGHT, THEME_DARK = "☀️ Clair", "🌙 Sombre"
+THEME_CHOICES = ["Auto", THEME_LIGHT, THEME_DARK]
 st.session_state.setdefault("page", PAGE_HOME)
 
 
 def md(text):
     st.markdown(textwrap.dedent(text))
+
+
+def show_table(df):
+    """Tableau HTML : ses couleurs suivent le thème de l'application (st.dataframe, dessiné en canvas, suit celui de Streamlit)."""
+    html = df.to_html(index=False, border=0, classes="tbl").replace("\n", "")
+    st.markdown(f'<div class="tbl-wrap">{html}</div>', unsafe_allow_html=True)
 
 
 def go_test():
@@ -330,10 +493,11 @@ def keep_page():
 
 
 def render_home():
-    st.markdown('<div class="hero"><div style="display:flex;align-items:center;gap:1.1rem">' + LOGO_SVG.format(s=72) +
-                '<div class="hero-title">Sign<span>Write</span></div></div>'
+    st.markdown('<div class="hero"><div><div class="eyebrow">Projet de Deep Learning</div>'
+                '<div class="hero-title">Sign<em>Write</em></div>'
                 '<div class="hero-sub">De la langue des signes et de l\'écriture manuscrite au texte : '
-                'reconnaissez une lettre, puis composez vos mots.</div></div>', unsafe_allow_html=True)
+                'reconnaissez une lettre, puis composez vos mots.</div></div>'
+                '<div class="hero-logo">' + LOGO_SVG.format(s=120) + '</div></div>', unsafe_allow_html=True)
     st.markdown(
         f"**{APP_NAME}** est une application web qui reconnaît **une lettre de la langue des signes (A-Z)** "
         "à partir d'une photo de main, ainsi que **des lettres écrites à la main** (majuscules, minuscules et "
@@ -349,20 +513,20 @@ def render_home():
     st.write("")
     st.subheader("Ce que vous pouvez faire")
     c1, c2, c3 = st.columns(3, gap="medium")
-    c1.markdown('<div class="feat"><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
+    c1.markdown('<div class="feat"><div class="ico">🤟</div><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
                 'Le résultat affiche la lettre, la confiance et les 3 lettres les plus probables.</p></div>',
                 unsafe_allow_html=True)
-    c2.markdown('<div class="feat pink"><h4>Écriture manuscrite</h4><p>Dessinez sur le canevas ou importez une image : '
+    c2.markdown('<div class="feat pink"><div class="ico">✍️</div><h4>Écriture manuscrite</h4><p>Dessinez sur le canevas ou importez une image : '
                 'une lettre, un mot ou une phrase, avec détection des espaces et des accents.</p></div>',
                 unsafe_allow_html=True)
-    c3.markdown('<div class="feat"><h4>Composition de texte</h4><p>Ajoutez les lettres au texte, profitez des '
+    c3.markdown('<div class="feat"><div class="ico">🧩</div><h4>Composition de texte</h4><p>Ajoutez les lettres au texte, profitez des '
                 'suggestions de mots, puis téléchargez le résultat en fichier .txt.</p></div>', unsafe_allow_html=True)
     st.write("")
     st.subheader("Comment ça marche")
     st.markdown("""
 <div class="step"><i>1</i><div><b>Fournissez une image.</b> Photo d'une main, webcam, dessin ou image importée.</div></div>
 <div class="step"><i>2</i><div><b>Lancez l'analyse.</b> Le modèle propose une lettre et indique son niveau de confiance ;
-le résultat est signalé « fiable » ou « incertain » selon le seuil que vous réglez.</div></div>
+le résultat est classé « confiance élevée », « probable » ou « incertain » selon la confiance.</div></div>
 <div class="step"><i>3</i><div><b>Composez votre texte.</b> Ajoutez la lettre, utilisez les suggestions, effacez ou téléchargez.</div></div>
 """, unsafe_allow_html=True)
     st.write("")
@@ -402,8 +566,9 @@ def render_about():
         - **Tête de classification** : GlobalAveragePooling, Dropout 0,3, Dense 26 (softmax).
         - **Préparation de l'image** : orientation corrigée, image complétée en carré avec la couleur du fond
           (rien n'est coupé), puis redimensionnée en 224×224.
-        - **Pourquoi MobileNetV2** : léger et rapide, adapté à un hébergement gratuit, et le transfert
-          d'apprentissage donne de bons résultats avec peu de données.
+        - **Pourquoi MobileNetV2** : léger et rapide, adapté à un hébergement gratuit. Le transfert
+          d'apprentissage permet de s'entraîner avec peu de données, mais la qualité dépend de la variété des photos
+          d'entraînement (fonds, éclairages, personnes) : voir les résultats mesurés dans l'onglet « La confiance ».
 
         ### Modèle d'écriture manuscrite
         - **Type** : réseau convolutif (CNN) entraîné de zéro sur **EMNIST ByClass**, entrée 28×28×1, **52 classes**
@@ -418,21 +583,43 @@ def render_about():
           taille du tracé, car EMNIST normalise la taille des lettres.
         """ % AMBIG_TXT)
     with t3:
-        md("""
+        md(f"""
         ### Ce que mesure la confiance
         Le pourcentage affiché est la **probabilité que le modèle attribue à la lettre proposée** (sortie softmax).
         Il indique à quel point le modèle « hésite » entre les lettres. **Ce n'est pas une garantie** que la lettre
         soit correcte : un modèle peut se tromper avec une confiance élevée, notamment sur des images très
         différentes de celles de son entraînement (fond chargé, faible lumière, main décentrée).
 
-        ### Seuil « fiable » / « incertain »
-        Le seuil est réglable dans le menu de la page de test (60 % par défaut).
+        ### Trois niveaux de confiance
+        La limite basse est réglable dans le menu de la page de test (60 % par défaut) ; la limite haute est fixe ({HIGH_CONF} %).
         """)
-        st.dataframe(pd.DataFrame({
-            "Confiance": ["≥ seuil", "< seuil"],
-            "Message": ["Résultat fiable", "Résultat incertain"],
-            "Conseil": ["Vérifier tout de même visuellement", "Reprendre une image plus nette (fond uni, bon contraste)"]}),
-            hide_index=True, width="stretch")
+        show_table(pd.DataFrame({
+            "Confiance": [f"≥ {HIGH_CONF} %", f"du seuil à {HIGH_CONF} %", "< seuil"],
+            "Niveau": ["Confiance élevée", "Probable", "Incertain"],
+            "Conseil": ["Vérifier tout de même visuellement", "À vérifier ; regarder les autres propositions",
+                        "Reprendre une image plus nette (fond uni, bon contraste)"]}))
+        ev = SIGN_EVAL
+        if ev:
+            md(f"""
+        ### Résultats mesurés : langue des signes
+        Évaluation sur **{ev['n']} photos personnelles** (hors base d'entraînement).
+        - **Justesse** : {ev['acc']:.1f} % ({ev['k']} sur {ev['n']}). Avec si peu de photos, la marge d'erreur est large :
+          la vraie valeur se situe vraisemblablement entre {ev['lo']:.0f} % et {ev['hi']:.0f} %.
+        - **Bonne lettre dans le top 3** : {ev['top3']:.1f} %.
+        - **Lettres jamais reconnues** : {', '.join(ev['zero']) or 'aucune'} (très peu de photos par lettre : à interpréter avec prudence).
+        - **Lettre donnée à tort le plus souvent** : {ev['top_wrong'][0] if ev['top_wrong'] else '-'}
+          ({ev['top_wrong'][1] if ev['top_wrong'] else 0} erreurs sur {ev['n_err']}).
+
+        **La confiance reste un bon indicateur** : plus elle est élevée, plus la réponse est souvent juste.
+        """)
+            show_table(pd.DataFrame({"Confiance": [b[0] for b in ev["bins"]], "Photos": [b[1] for b in ev["bins"]],
+                                     "Justesse (%)": [round(b[2]) for b in ev["bins"]]}))
+            hi_acc = ev["bins"][-1][2] if ev["bins"] else None
+            md(f"""
+        {f"Même au-dessus de {HIGH_CONF} %, {100 - hi_acc:.0f} % des réponses étaient fausses : " if hi_acc is not None else ""}ces niveaux aident à choisir
+        quoi vérifier, ils ne garantissent rien. Pour progresser, il faut surtout des **photos d'entraînement plus
+        variées**, pas seulement davantage de photos de test.
+        """)
         md("""
         ### Pour un mot ou une phrase
         La confiance affichée est celle de la **lettre la moins sûre** ; le détail lettre par lettre est donné
@@ -441,9 +628,9 @@ def render_about():
         ### Comment la fiabilité est évaluée
         - **Écriture** : jeu de test officiel d'EMNIST, accuracy avec casse (A différent de a) et sans tenir compte
           de la casse, matrice de confusion.
-        - **Signes** : photos personnelles hors base d'entraînement, présence de la bonne lettre dans le top 3,
-          confusions entre lettres proches.
-        - **Confiance** : accuracy par tranche de confiance et choix du seuil.
+        - **Signes** : photos personnelles hors base d'entraînement, justesse, présence de la bonne lettre dans
+          le top 3, matrice de confusion et justesse par tranche de confiance.
+        - **Confiance** : justesse par tranche de confiance et choix du seuil.
         """)
     with t4:
         md("""
@@ -464,13 +651,20 @@ def render_about():
 # ----------------------------- Navigation (en haut) -----------------------------
 st.session_state.setdefault("_last_page", st.session_state.page)
 with st.container(key="topbar"):
-    head_brand, head_nav = st.columns([1, 2], vertical_alignment="bottom")
+    head_brand, head_nav, head_theme = st.columns([1.1, 2, 1.1], vertical_alignment="bottom")
     with head_brand:
         st.markdown('<div class="brand-box" style="display:flex;align-items:center;gap:.6rem">' + LOGO_SVG.format(s=44) +
                     '<div class="brand">Sign<span>Write</span></div></div>', unsafe_allow_html=True)
     with head_nav:
         st.segmented_control("Navigation", [PAGE_HOME, PAGE_TEST, PAGE_ABOUT], key="page",
                              label_visibility="collapsed", on_change=keep_page)
+    with head_theme:
+        st.segmented_control("Thème", THEME_CHOICES, key="theme_mode", default="Auto",
+                             label_visibility="collapsed", help="Auto : suit le thème de votre appareil.")
+theme_mode = st.session_state.get("theme_mode") or "Auto"      # None (choix désélectionné) = Auto
+if theme_mode != "Auto":       # thème forcé : on impose color-scheme, dont dépendent toutes les couleurs (light-dark)
+    st.markdown(f"<style>.stApp{{color-scheme:{'light' if theme_mode == THEME_LIGHT else 'dark'} !important}}</style>",
+                unsafe_allow_html=True)
 page = st.session_state.page
 if page == PAGE_HOME:
     render_home()
@@ -489,8 +683,9 @@ st.markdown('<div class="page-head"><div class="t">Tester l\'application</div>'
             unsafe_allow_html=True)
 mode = st.radio("Mode", [MODE_SIGN, MODE_WRITE], horizontal=True, label_visibility="collapsed")
 with st.expander("⚙️ Réglages et conseils"):
-    threshold = st.slider("Seuil de confiance (%)", 30, 95, 60,
-                          help="En dessous de ce seuil, le résultat est signalé comme incertain.")
+    threshold = st.slider("Seuil « incertain » (%)", 30, 95, 60,
+                          help=f"En dessous : résultat incertain. Entre ce seuil et {HIGH_CONF} % : probable, à vérifier. "
+                               f"À partir de {HIGH_CONF} % : confiance élevée.")
     size_thr, force, space_ratio = 50, None, 0.7
     if mode == MODE_WRITE:
         casse = st.radio("Majuscule / minuscule",
@@ -599,6 +794,7 @@ with left:
                 st.warning("Aucun tracé détecté dans l'image.")
             else:
                 res["source"] = source
+                res["mode"] = mode
                 st.session_state.result = res
                 st.session_state.history.insert(0, {
                     "Heure": datetime.now().strftime("%H:%M:%S"), "Mode": "Signes" if mode == MODE_SIGN else "Écriture",
@@ -609,6 +805,8 @@ with left:
 with right:
     st.subheader("3. Résultat")
     res = st.session_state.result
+    if res is not None and res.get("mode") != mode:      # résultat d'un autre mode : on ne l'affiche pas
+        res = None
     if res is None:
         st.markdown('<div class="card small">Le résultat apparaîtra ici après la prédiction.</div>',
                     unsafe_allow_html=True)
@@ -620,10 +818,22 @@ with right:
             size = "5.5rem" if len(res["text"]) == 1 else "2.8rem"
             st.markdown(f'<div class="letter" style="font-size:{size}">{res["text"]}</div>'
                         f'<div class="conf">{res["conf"] * 100:.1f} % de confiance</div>', unsafe_allow_html=True)
-        if res["conf"] * 100 < threshold:
-            st.warning("Résultat incertain : essayez avec une image plus nette (fond uni, bon contraste).")
+        level = confidence_level(res["conf"] * 100, threshold)
+        if level == "high":
+            st.success("Confiance élevée.")
+        elif level == "mid":
+            st.info("Résultat probable : vérifiez-le visuellement.")
         else:
-            st.success("Résultat fiable.")
+            st.warning("Résultat incertain : essayez avec une image plus nette (fond uni, bon contraste).")
+        ev = SIGN_EVAL if mode == MODE_SIGN else None           # chiffres mesurés : valables pour les signes seulement
+        if ev:
+            if level == "high" and ev["bins"]:
+                _, n90, acc90 = ev["bins"][-1]
+                st.caption(f"Sur nos {ev['n']} photos de test, {acc90:.0f} % des réponses à plus de {HIGH_CONF} % de "
+                           f"confiance étaient justes ({n90} photos) : gardez un œil critique.")
+            else:
+                st.caption(f"Sur nos {ev['n']} photos de test, la bonne lettre figurait dans les 3 propositions "
+                           f"dans {ev['top3']:.0f} % des cas : regardez aussi les deux autres lettres.")
         if res.get("hint"):
             st.info(res["hint"])
         st.markdown(f"**{res['bars_title']}**")
@@ -652,7 +862,7 @@ with right:
 st.markdown("---")
 if st.session_state.history:
     st.subheader("Historique des prédictions")
-    st.dataframe(pd.DataFrame(st.session_state.history[:10]), hide_index=True)
+    show_table(pd.DataFrame(st.session_state.history[:10]))
 
 st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
             unsafe_allow_html=True)
