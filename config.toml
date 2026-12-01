@@ -1,10 +1,21 @@
+# Thème et réglages de SignWrite.
+# Streamlit lit ce fichier uniquement s'il est dans le dossier ".streamlit" à la racine du projet.
+
 [theme]
 base = "light"
+font = "sans serif"
+
+[theme.light]
 primaryColor = "#2563EB"
 backgroundColor = "#F7F9FE"
 secondaryBackgroundColor = "#EAF0FF"
 textColor = "#0F172A"
-font = "sans serif"
+
+[theme.dark]
+primaryColor = "#5B9DFF"
+backgroundColor = "#0B1530"
+secondaryBackgroundColor = "#13244A"
+textColor = "#EAF0FF"
 
 [server]
 maxUploadSize = 10

@@ -61,11 +61,11 @@ LOGO_SVG = (
     '<rect x="16" y="62" width="14" height="30" rx="7" transform="rotate(-25 23 77)"/></g>'
     '<path d="M26 112Q48 102 64 112T104 110" fill="none" stroke="#DB2777" stroke-width="5" stroke-linecap="round"/></svg>')
 
-st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide")
+st.set_page_config(page_title=f"{APP_NAME}", page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "✋", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
 <style>
 :root{--blue:#1D4ED8;--blue2:#2563EB;--pink:#DB2777;--pink2:#EC4899;--navy:#0B1B4D;--ink:#0F172A;--muted:#5B6785;--line:#DDE5F7}
-.block-container{padding-top:2rem;max-width:1200px}
+.block-container{padding-top:4.2rem;max-width:1200px}
 h1,h2,h3,h4{color:var(--navy);letter-spacing:-.2px}
 .hero{background:linear-gradient(120deg,#0B1B4D 0%,#1D4ED8 58%,#DB2777 130%);padding:2.6rem 2.4rem;
       border-radius:20px;color:#fff;margin-bottom:1.4rem;box-shadow:0 10px 30px rgba(29,78,216,.22)}
@@ -106,7 +106,12 @@ div.stButton>button[kind="primary"]{background:linear-gradient(90deg,#1D4ED8,#DB
 div.stButton>button{border-radius:10px}
 [data-testid="stSidebar"]{border-right:1px solid var(--line)}
 .brand{font-size:1.5rem;font-weight:800;color:var(--navy)}
+[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"]{display:none}
 .brand span{color:var(--pink)}
+.st-key-topbar{border-bottom:1px solid var(--line);margin-bottom:1.4rem}
+.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:flex-end}
+.st-key-topbar .brand-box{padding-bottom:.5rem}
+.st-key-page{margin-bottom:-1px}
 </style>
 """, unsafe_allow_html=True)
 
@@ -118,7 +123,9 @@ if DARK:  # mode sombre : couleurs lisibles sur fond foncé
     st.markdown("""
 <style>
 :root{--blue:#7FA8FF;--navy:#EAF0FF;--ink:#EAF0FF;--muted:#A9B6DA;--line:#2B3C70}
-.feat,.stat,.card,.word{background:#141C38 !important}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"]{background:#0B1530 !important}
+[data-testid="stExpander"] details{background:#13244A !important;border-color:#2B3C70 !important}
+.feat,.stat,.card,.word{background:#13244A !important;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .note{background:#3A1230 !important;color:#FFD6EA !important}
 .bar-wrap{background:#26345F !important}
 .brand span{color:#F472B6}
@@ -295,6 +302,14 @@ def md(text):
 
 def go_test():
     st.session_state.page = PAGE_TEST
+    st.session_state._last_page = PAGE_TEST
+
+
+def keep_page():
+    """Empêche de désélectionner la page courante dans la barre du haut."""
+    if st.session_state.page is None:
+        st.session_state.page = st.session_state._last_page
+    st.session_state._last_page = st.session_state.page
 
 
 def render_home():
@@ -429,12 +444,16 @@ def render_about():
     st.button("Essayer l'application", type="primary", on_click=go_test)
 
 
-# ----------------------------- Barre latérale -----------------------------
-with st.sidebar:
-    st.markdown('<div style="display:flex;align-items:center;gap:.6rem">' + LOGO_SVG.format(s=44) +
-                '<div class="brand">Sign<span>Write</span></div></div>', unsafe_allow_html=True)
-    st.radio("Navigation", [PAGE_HOME, PAGE_TEST, PAGE_ABOUT], key="page", label_visibility="collapsed")
-    st.markdown("---")
+# ----------------------------- Navigation (en haut) -----------------------------
+st.session_state.setdefault("_last_page", st.session_state.page)
+with st.container(key="topbar"):
+    head_brand, head_nav = st.columns([1, 2], vertical_alignment="bottom")
+    with head_brand:
+        st.markdown('<div class="brand-box" style="display:flex;align-items:center;gap:.6rem">' + LOGO_SVG.format(s=44) +
+                    '<div class="brand">Sign<span>Write</span></div></div>', unsafe_allow_html=True)
+    with head_nav:
+        st.segmented_control("Navigation", [PAGE_HOME, PAGE_TEST, PAGE_ABOUT], key="page",
+                             label_visibility="collapsed", on_change=keep_page)
 page = st.session_state.page
 if page == PAGE_HOME:
     render_home()
@@ -448,8 +467,11 @@ if page == PAGE_ABOUT:
     st.stop()
 
 # ----------------------------- Page de test : réglages -----------------------------
-with st.sidebar:
-    mode = st.radio("Mode", [MODE_SIGN, MODE_WRITE], label_visibility="collapsed")
+st.markdown('<div class="page-head"><div class="t">Tester l\'application</div>'
+            '<div class="s">Fournissez une image, lancez l\'analyse, puis composez votre texte.</div></div>',
+            unsafe_allow_html=True)
+mode = st.radio("Mode", [MODE_SIGN, MODE_WRITE], horizontal=True, label_visibility="collapsed")
+with st.expander("⚙️ Réglages et conseils"):
     threshold = st.slider("Seuil de confiance (%)", 30, 95, 60,
                           help="En dessous de ce seuil, le résultat est signalé comme incertain.")
     size_thr, force, space_ratio = 50, None, 0.7
@@ -481,9 +503,6 @@ with st.sidebar:
     if mode == MODE_SIGN and sign_model is not None:
         st.caption(f"Modèle des signes utilisé : {SIGN_MODEL_NAME}")
 
-st.markdown('<div class="page-head"><div class="t">Tester l\'application</div>'
-            '<div class="s">Fournissez une image, lancez l\'analyse, puis composez votre texte.</div></div>',
-            unsafe_allow_html=True)
 
 model_ok = uni_model is not None or (sign_model is not None if mode == MODE_SIGN else write_model is not None)
 if not model_ok:
