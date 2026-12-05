@@ -128,7 +128,7 @@ class LiveSigns(VideoProcessorBase if WEBRTC_OK else object):
 APP_NAME = "SignWrite"
 IMG_SIZE = 224
 BASE = pathlib.Path(__file__).parent
-MODE_SIGN, MODE_WRITE = "🤟 Langue des signes (photo)", "✏️ Écriture manuscrite (dessin)"
+MODE_SIGN, MODE_WRITE = "🧏 Langue des signes (photo)", "✏️ Écriture manuscrite (dessin)"
 AMBIG_TXT = ", ".join(sorted(AMBIGUOUS))   # liste affichée = liste réellement utilisée par le code
 
 LOGO_PATH = BASE / "logo.png"
@@ -284,6 +284,19 @@ hr{border-color:var(--line) !important}
   border:1px dashed var(--line2);background:var(--bg2);word-break:break-word}
 .small{color:var(--muted) !important;font-size:.92rem}
 .footer{color:var(--faint) !important;font-size:.84rem;text-align:center;padding:1.6rem 0 .4rem 0}
+.contact{margin-top:2.4rem;padding:1.6rem 1.6rem 1.2rem;border-radius:18px;border:1px solid var(--line);position:relative;overflow:hidden;
+  background:linear-gradient(180deg,var(--surface),var(--surface2))}
+.contact::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--grad)}
+.contact h4{margin:0 0 1rem 0;font-family:var(--serif);font-size:1.25rem;font-weight:600;color:var(--text) !important}
+.contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem}
+.contact-item{display:flex;align-items:center;gap:.75rem;padding:.7rem .8rem;border-radius:14px;text-decoration:none !important;
+  border:1px solid transparent;transition:background .2s ease,border-color .2s ease}
+.contact-item:hover{background:var(--hover);border-color:var(--line2)}
+.contact-ico{flex:none;width:2.4rem;height:2.4rem;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:var(--ico-bg);border:1px solid var(--ico-bd);font-size:1.1rem}
+.contact-txt{display:flex;flex-direction:column;min-width:0}
+.contact-txt small{color:var(--faint);font-size:.74rem;text-transform:uppercase;letter-spacing:.06em}
+.contact-txt b{color:var(--text);font-weight:500;font-size:.95rem;overflow-wrap:anywhere}
 
 /* ---- Boutons ---- */
 div.stButton>button,div.stDownloadButton>button,[data-testid="stFileUploaderDropzone"] button{
@@ -564,6 +577,37 @@ THEME_CHOICES = ["Auto", THEME_LIGHT, THEME_DARK]
 st.session_state.setdefault("page", PAGE_HOME)
 
 
+# ----------------------------- Contact (pied de page des 3 pages) -----------------------------
+# À MODIFIER : mettez vos vraies coordonnées. Une valeur vide ("") masque la ligne correspondante.
+# Attention : l'application est publique, tout ce qui est écrit ici est visible par tous les visiteurs.
+CONTACT = {
+    "email": "rekik.arij@gmail.com",
+    "tel": "+216 50 331 500",
+    "lieu": "Sfax, Tunisie",
+}
+
+
+def render_footer():
+    """Bloc de contact + ligne de crédits, affiché en bas de chaque page."""
+    c = CONTACT
+    items = []
+    if c.get("email"):
+        items.append(("✉️", "E-mail", c["email"], f"mailto:{c['email']}"))
+    if c.get("tel"):
+        items.append(("📞", "Téléphone", c["tel"], "tel:" + "".join(ch for ch in c["tel"] if ch.isdigit() or ch == "+")))
+    if c.get("lieu"):
+        items.append(("📍", "Localisation", c["lieu"], "https://www.google.com/maps/search/?api=1&query=" + c["lieu"].replace(" ", "+")))
+    if items:
+        cells = "".join(
+            f'<a class="contact-item" href="{href}" target="_blank" rel="noopener noreferrer">'
+            f'<span class="contact-ico">{ico}</span><span class="contact-txt"><small>{label}</small><b>{value}</b></span></a>'
+            for ico, label, value, href in items)
+        st.markdown(f'<div class="contact"><h4>Nous contacter</h4><div class="contact-grid">{cells}</div></div>',
+                    unsafe_allow_html=True)
+    st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
+                unsafe_allow_html=True)
+
+
 def md(text):
     st.markdown(textwrap.dedent(text))
 
@@ -697,7 +741,7 @@ def render_home():
     st.write("")
     st.subheader("Ce que vous pouvez faire")
     c1, c2, c3 = st.columns(3, gap="medium")
-    c1.markdown('<div class="feat"><div class="ico">🤟</div><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
+    c1.markdown('<div class="feat"><div class="ico">🧏</div><h4>Langue des signes</h4><p>Importez une photo ou utilisez la webcam. '
                 'Le résultat affiche la lettre, la confiance et les 3 lettres les plus probables.</p></div>',
                 unsafe_allow_html=True)
     c2.markdown('<div class="feat pink"><div class="ico">✍️</div><h4>Écriture manuscrite</h4><p>Dessinez sur le canevas ou importez une image : '
@@ -721,7 +765,7 @@ def render_about():
     st.markdown('<div class="page-head"><div class="t">À propos de SignWrite</div>'
                 '<div class="s">L\'application, les modèles utilisés et la façon de lire la confiance.</div></div>',
                 unsafe_allow_html=True)
-    t1, t2, t3, t4 = st.tabs(["L'application", "Les modèles", "La confiance", "Limites"])
+    t1, t2, t3 = st.tabs(["L'application", "Les modèles", "La confiance"])
     with t1:
         md("""
         ### Objectif
@@ -838,20 +882,6 @@ def render_about():
           le top 3, matrice de confusion et justesse par tranche de confiance.
         - **Confiance** : justesse par tranche de confiance et choix du seuil.
         """)
-    with t4:
-        md("""
-        - Reconnaissance de **lettres** uniquement, pas de mots entiers.
-        - Écriture en **lettres d'imprimerie** uniquement (pas de cursive).
-        - Un accent qui **touche** la lettre ne peut pas être séparé.
-        - La casse des lettres ambiguës dépend de la **taille du tracé**.
-        - Signes : fond uni, bonne lumière et main centrée recommandés. **J** et **Z** sont des gestes en
-          mouvement : une photo fixe ne les représente pas fidèlement.
-        - **Webcam (photo)** : une image à la fois, analysée automatiquement. **Webcam (vidéo)** : détection en continu, un signe
-          est validé quand il est maintenu environ une seconde. Le modèle n'a pas de classe « pas de main » : sans main
-          bien visible, il peut proposer une lettre à tort (réglez la confiance minimale).
-        - Les suggestions viennent d'une petite liste de mots et ne remplacent pas un correcteur orthographique.
-        - Hébergement gratuit : mise en veille après inactivité et ressources limitées.
-        """)
     st.write("")
     st.button("Essayer l'application", type="primary", on_click=go_test)
 
@@ -876,13 +906,11 @@ if theme_mode != "Auto":       # thème forcé : on impose color-scheme, dont d�
 page = st.session_state.page
 if page == PAGE_HOME:
     render_home()
-    st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
-                unsafe_allow_html=True)
+    render_footer()
     st.stop()
 if page == PAGE_ABOUT:
     render_about()
-    st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
-                unsafe_allow_html=True)
+    render_footer()
     st.stop()
 
 # ----------------------------- Page de test : réglages -----------------------------
@@ -1086,5 +1114,4 @@ if st.session_state.history:
     st.subheader("Historique des prédictions")
     show_table(pd.DataFrame(st.session_state.history[:10]))
 
-st.markdown(f'<div class="footer">{APP_NAME} · Projet de Deep Learning · TensorFlow / Keras · Streamlit</div>',
-            unsafe_allow_html=True)
+render_footer()
