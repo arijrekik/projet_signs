@@ -10,16 +10,23 @@ Lancement : streamlit run app.py
 import json
 import pathlib
 import textwrap
+import time
 from datetime import datetime
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 import tensorflow as tf
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from ecriture import AMBIGUOUS, add_accent, decide_case, letters_from_ink, to_ink, to_model_input
 from mots import load_words, suggest
+
+try:  # les graphiques des résultats sont optionnels (altair est installé avec Streamlit)
+    import altair as alt
+    ALT_OK = True
+except Exception:
+    ALT_OK = False
 
 try:  # le dessin est optionnel
     from streamlit_drawable_canvas import st_canvas
@@ -29,20 +36,93 @@ except Exception:
 
 try:  # la vidéo est optionnelle (pip install streamlit-webrtc av)
     import av
-    from streamlit_webrtc import WebRtcMode, webrtc_streamer
+    from streamlit_webrtc import VideoProcessorBase, WebRtcMode, webrtc_streamer
     WEBRTC_OK = True
 except Exception:
     WEBRTC_OK = False
 
 
-class FrameKeeper:
-    """Garde la dernière image du flux vidéo (une instance par visiteur)."""
-    def __init__(self):
-        self.last = None
+class LiveSigns(VideoProcessorBase if WEBRTC_OK else object):
+    """Analyse le flux vidéo en continu (une instance par visiteur).
+
+    Environ cinq fois par seconde, la lettre est prédite sur l'image reçue et écrite dans un coin de la vidéo. Un signe
+    est « validé » quand la même lettre reste prédite avec une confiance suffisante pendant `hold` secondes ; il est
+    alors ajouté à `sequence`. Pour répéter une même lettre, il faut qu'une autre lettre (ou une confiance faible)
+    apparaisse entre les deux, par exemple en baissant la main un instant."""
+
+    def __init__(self, predict):
+        self._predict = predict               # image RGB (ndarray) -> (probabilités, étiquettes)
+        self.min_conf = 80.0                  # confiance minimale (%) pour valider un signe
+        self.hold = 1.0                       # durée de maintien du signe (secondes)
+        self.current = None                   # (lettre, confiance %) de la dernière image analysée
+        self.sequence = []                    # signes validés : {"Heure", "Lettre", "Confiance (%)"}
+        self.error = None                     # dernier message d'erreur d'analyse
+        self.frames_in = 0                    # images reçues de la caméra
+        self.n_pred = 0                       # images analysées avec succès
+        self._last_pred = 0.0
+        self._cand = None                     # (lettre, début, [confiances]) en cours de maintien
+        self._locked = None                   # lettre déjà validée, encore tenue
 
     def recv(self, frame):
-        self.last = frame.to_ndarray(format="rgb24")
-        return frame
+        arr = frame.to_ndarray(format="rgb24")
+        self.frames_in += 1
+        now = time.time()
+        if now - self._last_pred >= 0.2:      # au plus ~5 analyses par seconde
+            self._last_pred = now
+            self._analyse(arr, now)
+        return av.VideoFrame.from_ndarray(self._annotate(arr), format="rgb24")
+
+    def _analyse(self, arr, now):
+        try:
+            probs, labels = self._predict(arr)
+            k = int(np.argmax(probs))
+            self.current = (labels[k], float(probs[k]) * 100)
+            self.n_pred += 1
+            self.error = None
+            self._update(labels[k], float(probs[k]) * 100, now)
+        except Exception as e:
+            self.error = f"{type(e).__name__} : {e}"
+
+    def _annotate(self, arr):
+        """Écrit l'état dans un coin de la vidéo : lettre (vert : confiance suffisante, gris sinon) ou erreur (rouge)."""
+        try:
+            if self.error:
+                txt, fill, size = "Erreur : " + self.error[:48], (185, 28, 28), 22
+            elif self.current is None:
+                txt, fill, size = "Analyse en cours…", (107, 114, 128), 28
+            else:
+                cur = self.current
+                txt, size = f"{cur[0]}  {cur[1]:.0f} %", 44
+                fill = (22, 163, 74) if cur[1] >= self.min_conf else (107, 114, 128)
+            img = Image.fromarray(arr)
+            d = ImageDraw.Draw(img)
+            try:
+                font = ImageFont.load_default(size=size)
+            except TypeError:                 # anciennes versions de Pillow : police fixe
+                font = ImageFont.load_default()
+            box = d.textbbox((14, 10), txt, font=font)
+            d.rectangle((box[0] - 8, box[1] - 6, box[2] + 8, box[3] + 6), fill=fill)
+            d.text((14, 10), txt, fill=(255, 255, 255), font=font)
+            return np.asarray(img)
+        except Exception:
+            return arr
+
+    def _update(self, letter, conf, now):
+        if conf < self.min_conf:              # main absente ou signe flou : on repart de zéro
+            self._cand = self._locked = None
+            return
+        if letter == self._locked:            # signe déjà validé, toujours tenu
+            return
+        self._locked = None
+        if self._cand is None or self._cand[0] != letter:
+            self._cand = (letter, now, [conf])
+            return
+        self._cand[2].append(conf)
+        if now - self._cand[1] >= self.hold:
+            confs = self._cand[2]
+            self.sequence.append({"Heure": datetime.now().strftime("%H:%M:%S"), "Lettre": letter,
+                                  "Confiance (%)": round(sum(confs) / len(confs), 1)})
+            self._locked, self._cand = letter, None
 
 
 APP_NAME = "SignWrite"
@@ -273,6 +353,13 @@ def wilson(k, n, z=1.96):
     return c - h, c + h
 
 
+def _lettres(par_lettre):
+    """Justesse par lettre en % (le fichier peut contenir des fractions 0-1 ou des pourcentages)."""
+    vals = {str(l): float(v) for l, v in par_lettre.items()}
+    k = 100 if vals and max(vals.values()) <= 1 else 1
+    return {l: v * k for l, v in sorted(vals.items())}
+
+
 @st.cache_data
 def load_sign_eval():
     """Lit resultats_signes.json (produit par l'évaluation sur vos photos). Renvoie None s'il est absent ou illisible :
@@ -289,7 +376,9 @@ def load_sign_eval():
         return {"n": n, "acc": acc * 100, "k": round(acc * n), "lo": lo * 100, "hi": hi * 100,
                 "top3": float(r.get("top3", 0)) * 100, "bins": bins,
                 "top_wrong": top_wrong, "n_err": len(r.get("erreurs", [])),
-                "zero": [l for l, v in r.get("par_lettre", {}).items() if v == 0]}
+                "zero": [l for l, v in r.get("par_lettre", {}).items() if v == 0],
+                "lettres": _lettres(r.get("par_lettre", {})),
+                "courbe": [(float(c[0]), float(c[1]), float(c[2])) for c in r.get("courbe_seuil", [])]}
     except Exception:
         return None
 
@@ -363,6 +452,11 @@ def sign_probs(img):
         n = len(uni_labels["sign"])
         return p[:n] / p[:n].sum(), uni_labels["sign"]
     return sign_model.predict(x, verbose=0)[0], sign_labels
+
+
+def predict_live(arr):
+    """Prédiction sur une image du flux vidéo (appelée depuis le fil d'analyse : aucune fonction Streamlit ici)."""
+    return sign_probs(Image.fromarray(arr))
 
 
 def write_probs(x28_list):
@@ -480,6 +574,98 @@ def show_table(df):
     st.markdown(f'<div class="tbl-wrap">{html}</div>', unsafe_allow_html=True)
 
 
+BLUE, PINK = "#2563EB", "#DB2777"
+
+
+def chart_tranches(bins):
+    """Justesse par tranche de confiance (barres)."""
+    df = pd.DataFrame({"Tranche": [b[0] for b in bins], "Photos": [b[1] for b in bins],
+                       "Justesse": [b[2] for b in bins]})
+    df["Texte"] = [f"{j:.0f} % ({n})" for n, j in zip(df["Photos"], df["Justesse"])]
+    base = alt.Chart(df).encode(x=alt.X("Tranche:N", sort=list(df["Tranche"]), title="Tranche de confiance",
+                                        axis=alt.Axis(labelAngle=0)),
+                                y=alt.Y("Justesse:Q", scale=alt.Scale(domain=[0, 115]), title="Justesse (%)",
+                                        axis=alt.Axis(values=[0, 25, 50, 75, 100])),
+                                tooltip=["Tranche", "Photos", alt.Tooltip("Justesse:Q", format=".1f")])
+    bars = base.mark_bar(color=BLUE, size=46)
+    labels = base.mark_text(dy=-8, fontSize=12).encode(text="Texte:N")
+    return (bars + labels).properties(height=280)
+
+
+def chart_seuil(courbe, seuil_defaut):
+    """Courbe du seuil : justesse des résultats conservés et part de résultats conservés."""
+    df = pd.DataFrame(courbe, columns=["Seuil", "Justesse des résultats conservés", "Part de résultats conservés"])
+    long = df.melt("Seuil", var_name="Mesure", value_name="Valeur")
+    bas = max(0, int(long["Valeur"].min() // 10 * 10) - 10)
+    lignes = alt.Chart(long).mark_line(point=True, strokeWidth=2.5).encode(
+        x=alt.X("Seuil:Q", title="Seuil de confiance (%)", scale=alt.Scale(domain=[30, 95])),
+        y=alt.Y("Valeur:Q", title="%", scale=alt.Scale(domain=[bas, 100])),
+        color=alt.Color("Mesure:N", legend=alt.Legend(orient="bottom", title=None),
+                        scale=alt.Scale(domain=["Justesse des résultats conservés", "Part de résultats conservés"],
+                                        range=[BLUE, PINK])),
+        strokeDash=alt.StrokeDash("Mesure:N", legend=None,
+                                  scale=alt.Scale(domain=["Justesse des résultats conservés", "Part de résultats conservés"],
+                                                  range=[[1, 0], [6, 4]])),
+        tooltip=["Mesure", "Seuil", alt.Tooltip("Valeur:Q", format=".1f")])
+    regle = alt.Chart(pd.DataFrame({"Seuil": [seuil_defaut]})).mark_rule(strokeDash=[3, 3], color="#8891b0").encode(x="Seuil:Q")
+    return (lignes + regle).properties(height=280)
+
+
+def chart_lettres(lettres):
+    """Justesse par lettre : en rose, les lettres sous 70 %."""
+    df = pd.DataFrame({"Lettre": list(lettres), "Justesse": list(lettres.values())})
+    return alt.Chart(df).mark_bar(size=16).encode(
+        x=alt.X("Lettre:N", sort=list(df["Lettre"]), title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("Justesse:Q", scale=alt.Scale(domain=[0, 100]), title="Justesse (%)", axis=alt.Axis(values=[0, 50, 100])),
+        color=alt.condition(alt.datum.Justesse < 70, alt.value(PINK), alt.value(BLUE)),
+        tooltip=["Lettre", alt.Tooltip("Justesse:Q", format=".0f")]).properties(height=240)
+
+
+def show_chart(chart):
+    """Affiche un graphique Altair en pleine largeur (compatible avec les anciennes et nouvelles versions de Streamlit)."""
+    try:
+        st.altair_chart(chart, width="stretch")
+    except TypeError:
+        st.altair_chart(chart, use_container_width=True)
+
+
+def live_panel(proc):
+    """Affichage en direct : lettre en cours et signes détectés. Se rafraîchit seul tant que la vidéo tourne."""
+    if proc is not None:
+        st.session_state.live_seq = list(proc.sequence)     # copie conservée après le bouton STOP
+    seq = st.session_state.get("live_seq", [])
+    texte = "".join(s["Lettre"] for s in seq)
+    if proc is not None:
+        if proc.error:
+            st.warning(f"Analyse impossible : {proc.error}")
+        elif proc.current is None:
+            st.caption("En attente de la première image…")
+        else:
+            lettre, conf = proc.current
+            ok = conf >= proc.min_conf
+            st.markdown(f'<div class="letter" style="font-size:4rem">{lettre if ok else "…"}</div>'
+                        f'<div class="conf">{conf:.0f} % de confiance</div>', unsafe_allow_html=True)
+            st.caption("Maintenez le signe pour le valider." if ok else
+                       "Confiance insuffisante : rapprochez la main, fond uni, bonne lumière.")
+    if proc is not None:
+        st.caption(f"Flux : {proc.frames_in} images reçues, {proc.n_pred} analysées.")
+    st.markdown("**Signes détectés :** " + (f"`{texte}`" if texte else "aucun pour l'instant"))
+    if seq:
+        show_table(pd.DataFrame(seq[-8:][::-1]))
+    c1, c2 = st.columns(2)
+    if c1.button("➕ Ajouter à mon texte", key="live_add", disabled=not seq):
+        st.session_state.word += texte
+        if proc is not None:
+            proc.sequence = []
+        st.session_state.live_seq = []
+        st.rerun()
+    if c2.button("🗑️ Effacer la liste", key="live_clear", disabled=not seq):
+        if proc is not None:
+            proc.sequence = []
+        st.session_state.live_seq = []
+        st.rerun()
+
+
 def go_test():
     st.session_state.page = PAGE_TEST
     st.session_state._last_page = PAGE_TEST
@@ -503,8 +689,6 @@ def render_home():
         "à partir d'une photo de main, ainsi que **des lettres écrites à la main** (majuscules, minuscules et "
         "accents français), dessinées sur un canevas ou importées en image. Vous composez ensuite des mots et des "
         "phrases lettre par lettre, avec des suggestions de mots et l'export du texte.")
-    st.markdown('<div class="note"><b>À savoir :</b> l\'application reconnaît des <b>lettres</b>, pas des mots entiers. '
-                'Les mots sont construits lettre par lettre.</div>', unsafe_allow_html=True)
     st.write("")
     k1, k2, k3, k4 = st.columns(4)
     for col, big, small in ((k1, "26", "lettres de la langue des signes"), (k2, "52", "classes d'écriture (A-Z, a-z)"),
@@ -620,6 +804,28 @@ def render_about():
         quoi vérifier, ils ne garantissent rien. Pour progresser, il faut surtout des **photos d'entraînement plus
         variées**, pas seulement davantage de photos de test.
         """)
+        if ev and ALT_OK:
+            md(f"""
+        ### Les courbes de la mesure
+        Ces graphiques sont calculés sur les **{ev['n']} photos de test**, après l'entraînement : ce ne sont pas des
+        courbes d'entraînement. Survolez-les pour voir les valeurs.
+        """)
+            gauche, droite = st.columns(2, gap="large")
+            with gauche:
+                st.markdown("**Justesse par tranche de confiance**")
+                show_chart(chart_tranches(ev["bins"]))
+                st.caption("Plus la confiance est élevée, plus la réponse est souvent juste. Entre parenthèses : "
+                           "le nombre de photos de la tranche (les tranches à peu de photos sont peu précises).")
+            with droite:
+                if ev["courbe"]:
+                    st.markdown("**Seuil de confiance : un compromis**")
+                    show_chart(chart_seuil(ev["courbe"], 60))
+                    st.caption("Plus le seuil monte, plus les résultats conservés sont justes, mais moins l'application "
+                               "répond. Trait pointillé : seuil par défaut (60 %).")
+            if ev["lettres"]:
+                st.markdown("**Justesse par lettre**")
+                show_chart(chart_lettres(ev["lettres"]))
+                st.caption("En rose : lettres sous 70 %. Très peu de photos par lettre : chaque barre reste approximative.")
         md("""
         ### Pour un mot ou une phrase
         La confiance affichée est celle de la **lettre la moins sûre** ; le détail lettre par lettre est donné
@@ -640,7 +846,9 @@ def render_about():
         - La casse des lettres ambiguës dépend de la **taille du tracé**.
         - Signes : fond uni, bonne lumière et main centrée recommandés. **J** et **Z** sont des gestes en
           mouvement : une photo fixe ne les représente pas fidèlement.
-        - La webcam prend une **photo** : ce n'est pas de la reconnaissance en temps réel.
+        - **Webcam (photo)** : une image à la fois, analysée automatiquement. **Webcam (vidéo)** : détection en continu, un signe
+          est validé quand il est maintenu environ une seconde. Le modèle n'a pas de classe « pas de main » : sans main
+          bien visible, il peut proposer une lettre à tort (réglez la confiance minimale).
         - Les suggestions viennent d'une petite liste de mots et ne remplacent pas un correcteur orthographique.
         - Hébergement gratuit : mise en veille après inactivité et ressources limitées.
         """)
@@ -733,6 +941,8 @@ left, right = st.columns([1, 1], gap="large")
 with left:
     st.subheader("1. Fournissez l'image")
     img, source, from_canvas, multi, spaces = None, None, False, False, False
+    live_mode = False       # vrai : mode vidéo, les signes sont détectés en continu
+    auto_run = False        # vrai : l'analyse démarre toute seule (nouvelle photo de webcam), sans cliquer sur le bouton
 
     if mode == MODE_SIGN:
         sources = ["📁 Importer une image", "📷 Webcam (photo)"] + (["🎥 Webcam (vidéo)"] if WEBRTC_OK else [])
@@ -745,23 +955,33 @@ with left:
         elif src.startswith("📷"):
             st.caption("Si la caméra ne s'affiche pas : autorisez-la dans le navigateur (cadenas à gauche de l'adresse), "
                        "fermez Teams/Zoom, puis rechargez la page. Sinon, utilisez « Importer une image ».")
+            auto = st.checkbox("Analyser automatiquement après la photo", value=True, key="auto_cam")
             f = st.camera_input("Photo de votre main", key="cam_signes", label_visibility="collapsed")
             if f is not None:
                 img, source = Image.open(f), "Webcam"
+                sig = hash(f.getvalue())                              # identifie la photo : une analyse par nouvelle photo
+                auto_run = auto and st.session_state.get("_cam_sig") != sig
+                st.session_state["_cam_sig"] = sig
         else:
+            live_mode = True
+            st.caption("Cliquez sur START, faites un signe et maintenez-le environ une seconde : chaque signe stable est "
+                       "ajouté à la liste, jusqu'au clic sur STOP. Pour répéter la même lettre, baissez la main un instant.")
+            s1, s2 = st.columns(2)
+            min_conf = s1.slider("Confiance minimale (%)", 50, 95, 80, key="live_conf",
+                                 help="Un signe n'est validé que si le modèle est au moins aussi sûr de lui.")
+            hold = s2.slider("Maintien du signe (secondes)", 0.5, 3.0, 1.0, 0.1, key="live_hold",
+                             help="Durée pendant laquelle la même lettre doit rester prédite pour être validée.")
             ctx = webrtc_streamer(
-                key="video_signes", mode=WebRtcMode.SENDRECV, video_processor_factory=FrameKeeper,
-                media_stream_constraints={"video": True, "audio": False},
+                key="video_signes", mode=WebRtcMode.SENDRECV, video_processor_factory=lambda: LiveSigns(predict_live),
+                media_stream_constraints={"video": True, "audio": False}, async_processing=True,
                 rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]})
-            if st.button("📸 Capturer l'image"):
-                last = ctx.video_processor.last if ctx.video_processor else None
-                if last is None:
-                    st.warning("Démarrez la vidéo (bouton START) puis réessayez.")
-                else:
-                    st.session_state.snap = Image.fromarray(last)
-            if st.session_state.get("snap") is not None:
-                img, source = st.session_state.snap, "Vidéo"
-                st.image(img, caption="Image capturée", width=340)
+            proc = ctx.video_processor if ctx.state.playing else None
+            if proc is not None:
+                proc.min_conf, proc.hold = float(min_conf), float(hold)
+                if st.session_state.get("_live_id") != id(proc):         # nouvelle vidéo : on repart d'une liste vide
+                    st.session_state["_live_id"] = id(proc)
+                    st.session_state.live_seq = []
+            st.fragment(live_panel, run_every=0.4 if proc is not None else None)(proc)
     else:
         src = st.radio("Source", ["✏️ Dessiner", "📁 Importer une image"], horizontal=True,
                        label_visibility="collapsed")
@@ -784,7 +1004,9 @@ with left:
                 st.image(img, width=340)
 
     st.subheader("2. Lancez l'analyse")
-    if st.button("🔍 Lancer la prédiction", type="primary"):
+    if live_mode:
+        st.caption("En mode vidéo, il n'y a rien à lancer : les signes sont détectés pendant que la caméra tourne.")
+    elif st.button("🔍 Lancer la prédiction", type="primary") or auto_run:
         if img is None:
             st.warning("Ajoutez d'abord une image ou un dessin.")
         else:
